@@ -65,7 +65,8 @@ function openLibrary(folder: string, welcome: boolean) {
 }
 
 function reload() {
-  try { library = store.load(); win?.webContents.send("library", library); } catch { /* mid-rename: the next event reloads */ }
+  try { library = store.load(); win?.webContents.send("library", library); } catch { store.incomplete = true; }
+  if (store.incomplete) { clearTimeout(timer); timer = setTimeout(reload, 1000); }
 }
 
 // MARK: serving

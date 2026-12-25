@@ -31,6 +31,8 @@ packages:
 targets:
   MarkdownVault:
     type: application
+    scheme:
+      testTargets: [WikiUITests]
     supportedDestinations: [iOS, macOS]
     deploymentTarget:
       iOS: "17.0"
@@ -76,3 +78,14 @@ targets:
         com.apple.developer.icloud-container-identifiers: [iCloud.com.tertiaryinfotech.markdownapp]
         com.apple.developer.ubiquity-container-identifiers: [iCloud.com.tertiaryinfotech.markdownapp]
         com.apple.developer.icloud-services: [CloudDocuments]
+  WikiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [UITests]
+    dependencies:
+      - target: MarkdownVault
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.markdownapp.uitests
+        TEST_TARGET_NAME: MarkdownVault

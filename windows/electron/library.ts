@@ -5,6 +5,8 @@ import { INDEX, isListed, isPage, linkIndex, natural, pageHtml, prettyFolder, sa
 
 export class LibraryStore {
   private cache = new Map<string, { stamp: string; text: string }>();
+  /** True when the last `load` met a page it couldn't read just then. */
+  incomplete = false;
   constructor(readonly root: string) {}
 
   /** The file at a library path. Anything outside the library, also through a link, is refused. */
@@ -20,6 +22,7 @@ export class LibraryStore {
   }
 
   load(): Library {
+    this.incomplete = false;
     const texts = new Map<string, string>(), cache = new Map<string, { stamp: string; text: string }>();
     const list = (folder: string, rel: string): Node[] => {
       const nodes: Node[] = [];
@@ -37,7 +40,14 @@ export class LibraryStore {
               const text = known?.stamp === stamp ? known.text : fs.readFileSync(full, "utf8");
               cache.set(childRel, { stamp, text });
               texts.set(childRel, text);
-            } catch { continue; }   // being rewritten: the next change event lists it
+            } catch {
+              // Locked while another program saves it: keep what was read last, and look again.
+              this.incomplete = true;
+              const known = this.cache.get(childRel);
+              if (!known) continue;
+              cache.set(childRel, { ...known, stamp: "" });
+              texts.set(childRel, known.text);
+            }
           }
           if (entry.name.toLowerCase() !== INDEX) nodes.push({ path: childRel, name: entry.name, folder: false, children: [], pages: isPage(entry.name) ? 1 : 0 });
         }

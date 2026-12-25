@@ -6,6 +6,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* The page's frame always keeps its size: a page loaded while its frame isn't laid out can stay blank. */
+#page[hidden] { display: block !important; position: absolute; inset: 0; height: 100%; visibility: hidden; pointer-events: none; }
 body { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
@@ -43,9 +45,9 @@ input, textarea, select { background: var(--surface); border: 1px solid var(--li
 #side footer { display: flex; gap: 8px; align-items: center; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
 #libraryButton { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; background: none; border: 0; padding: 2px 0; }
 
-#main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
-#main header { display: flex; align-items: center; gap: 12px; padding: 12px 18px 8px; }
-#title { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#main { position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+#main header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 18px 8px; }
+#title { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #actions { display: flex; gap: 6px; flex: none; } #actions [aria-pressed=true] { background: var(--soft); }
 #tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 18px; } #tags:not(:empty) { padding-bottom: 10px; }
 .tag { padding: 1px 9px; border: 0; border-radius: 7px; background: var(--soft); font-size: 12.5px; }
@@ -74,5 +76,5 @@ dialog h2 { margin: 0 0 4px; font-size: 17px; } dialog form { display: grid; gap
 #menu { position: fixed; z-index: 20; min-width: 180px; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
 #menu button { display: block; width: 100%; text-align: left; border: 0; background: none; } #menu button:hover, #menu button:focus { background: var(--soft); } #menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 #toast { position: fixed; bottom: 22px; left: 50%; translate: -50% 0; padding: 9px 16px; border-radius: 10px; background: light-dark(#1f1f26, #ececf1); color: light-dark(#fff, #17171c); opacity: 0; pointer-events: none; transition: opacity .15s; } #toast.on { opacity: 1; }
-@media (max-width: 1080px) { #app { grid-template-columns: 230px minmax(0, 1fr) 5px var(--agents, 440px); } }
+@media (max-width: 1180px) { #app { grid-template-columns: 230px minmax(0, 1fr) 5px min(var(--agents, 440px), 32vw); } .no-agents #app { grid-template-columns: 230px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

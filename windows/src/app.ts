@@ -89,8 +89,8 @@ async function open(path: string, options: { remember?: boolean; anchor?: string
   const parts = target.split("/").slice(0, -1);
   parts.forEach((_, i) => expanded.add(parts.slice(0, i + 1).join("/")));
   void wiki.viewing(target);
-  load();
   render();
+  load();
   document.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
 }
 let loadedStamp = "";
@@ -171,7 +171,7 @@ async function saveEdit() {
   if (!current || saved === null) return;
   const text = editor.value;
   const ok = await attempt(async () => { await wiki.write(current!, text); return true; });
-  if (ok) { saved = null; load(); render(); }
+  if (ok) { saved = null; render(); load(); }
 }
 editor.addEventListener("input", () => renderHeader());
 addEventListener("keydown", (e) => {
@@ -369,11 +369,19 @@ $("divider").onpointerdown = (e) => {
 
 // MARK: start
 
+async function exists(path: string) {
+  for (let i = 0; i < 3; i++) {
+    if (await wiki.read(path).then(() => true, () => false)) return true;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return false;
+}
 wiki.onLibrary(async (next) => {
   const moved = next.root !== lib.root;
   lib = next;
   $("libraryButton").textContent = lib.root;
-  if (current && !(current in lib.pages) && isPage(current) && saved === null) { showing = "home"; current = null; }
+  // Leave a page that was deleted, but not one that is only locked for a moment while being saved.
+  if (current && !(current in lib.pages) && isPage(current) && saved === null && !(await exists(current))) { showing = "home"; current = null; }
   // Someone rewrote the page on screen (the agent, another program): show the new version.
   if (showing === "page" && current && saved === null && !moved) {
     const text = await wiki.read(current).catch(() => null);

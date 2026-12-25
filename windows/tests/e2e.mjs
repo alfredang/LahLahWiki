@@ -146,6 +146,16 @@ try {
     await shot("6-about");
     await win.getByRole("button", { name: "Close" }).click();
   });
+  await step("shows a page every time editing ends", async () => {
+    await win.locator("#tree .name", { hasText: "Lagrange" }).click();
+    for (let i = 0; i < 6; i++) {
+      await win.getByRole("button", { name: "Edit", exact: true }).click();
+      await win.locator("#editor").press("End");
+      await win.locator("#editor").pressSequentially(" ");
+      await win.getByRole("button", { name: "Save" }).click();
+      await page.locator("h1", { hasText: "Lagrange" }).waitFor();
+    }
+  });
   assert.deepEqual(problems, []);
   console.log("all passed");
 } catch (e) {
