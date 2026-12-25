@@ -4,11 +4,11 @@ import AVFoundation
 import SwiftUI
 import WhisperKit
 
-/// Voice notes to the agent, the WhatsApp / Telegram way: hold the mic (or the right ⌥ key) and
-/// talk, release to send; slide left to cancel; slide up — or just tap — to keep recording
-/// hands-free and send with the button. Speech becomes text on this Mac with Whisper
+/// Voice notes to the agent, as in LahLah Voice and the Planner app: click the mic, talk, then Send
+/// (or click the mic again); or hold the mic (or the right ⌥ key), talk and release to send; slide
+/// left to cancel. Speech becomes text on this Mac with Whisper
 /// (WhisperKit, large-v3 turbo), biased toward the library's own vocabulary, and goes straight to
-/// Claude Code's prompt as a message.
+/// the prompt of the agent in front (Claude Code, or Codex when its tab is selected).
 @MainActor
 final class VoiceNote: ObservableObject {
     static let shared = VoiceNote()
@@ -36,11 +36,13 @@ final class VoiceNote: ObservableObject {
     var vocabulary: () -> [String] = { [] }
 
     static let model = "large-v3-v20240930_626MB"
-    /// Kept out of ~/Documents, which may sync to iCloud Drive.
-    static var modelFolder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Wiki LLM/Whisper", isDirectory: true)
-    }
+    /// Kept out of ~/Documents, which may sync to iCloud Drive. The folder from before the app was
+    /// renamed is carried over, so the model isn't downloaded again.
+    static let modelFolder: URL = {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return TopicLibrary.adoptOldFolder("Wiki LLM", as: "LahLah Wiki", in: support)
+            .appendingPathComponent("Whisper", isDirectory: true)
+    }()
 
     private let engine = AVAudioEngine()
     private let buffer = SampleBuffer()
@@ -83,7 +85,7 @@ final class VoiceNote: ObservableObject {
             }
             return
         default:
-            notice("Allow the microphone for Wiki LLM in System Settings › Privacy & Security.")
+            notice("Allow the microphone for LahLah Wiki in System Settings › Privacy & Security.")
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
             return
         }
@@ -157,7 +159,8 @@ final class VoiceNote: ObservableObject {
                 if text.isEmpty {
                     notice("I didn't catch any words.")
                 } else {
-                    AgentPanelModel.shared.submit(text)
+                    let panel = AgentPanelModel.shared
+                    panel.submit(text, to: panel.selected == .codex ? .codex : .claude)
                     phase = .idle
                 }
             } catch {
@@ -224,7 +227,7 @@ final class VoiceNote: ObservableObject {
     private var keyDown = false
 
     /// Right Option alone, held: talk; released: send to Claude. It works in every app (a global
-    /// hotkey, so it needs no Fn key and never opens Emoji & Symbols) and brings Wiki LLM forward so
+    /// hotkey, so it needs no Fn key and never opens Emoji & Symbols) and brings LahLah Wiki forward so
     /// the recording and the answer are on screen. Pressing another key while it's held cancels, so
     /// ⌥ shortcuts and special characters still work.
     func installKeyMonitor() {
@@ -274,11 +277,21 @@ private final class SampleBuffer: @unchecked Sendable {
     func take() -> [Float] { lock.lock(); defer { samples = []; lock.unlock() }; return samples }
 }
 
-// MARK: - The bar under the agent's terminal
+/// LahLah Voice's colours (see the LahLah Voice app's Brand.swift), so the bar looks like its pill.
+private enum LahLah {
+    static let ember = Color(red: 0.91, green: 0.455, blue: 0.231)
+    static let ink = Color(red: 0.11, green: 0.106, blue: 0.098)
+    static let muted = Color(red: 0.42, green: 0.41, blue: 0.38)
+    static let hairline = Color.black.opacity(0.08)
+}
 
-/// WhatsApp-style composer in LahLah Voice's white pill, sitting under Claude's terminal: a
-/// ringed mic to hold on the left, a live waveform, and Send.
+/// The composer under the agent's terminal, drawn as LahLah Voice's pill: one white capsule the
+/// width of the panel, with the mic on its left (click once, talk, then Send; or hold to talk), the
+/// waveform, and the hint or the recording controls. Accent colours follow LahLah Wiki's theme.
 struct VoiceNoteBar: View {
+    /// The agent the note goes to (the one in front: Claude Code or Codex).
+    var agentName = "Claude"
+
     @ObservedObject private var note = VoiceNote.shared
     @State private var pressStart: Date?
     @State private var drag: CGSize = .zero
@@ -287,42 +300,24 @@ struct VoiceNoteBar: View {
 
     private let cancelDistance: CGFloat = 90
     private let lockDistance: CGFloat = 50
-    private let micSize: CGFloat = 36
+    private let micSize: CGFloat = 48
 
     var body: some View {
-        HStack(spacing: 10) {
-            switch note.phase {
-            case .recording:
-                if note.locked { lockedControls } else { holdingControls }
-            case .transcribing:
-                ProgressView().controlSize(.small).frame(width: micSize, height: micSize)
-                Text(note.modelReady ? "Turning your voice into text…"
-                                     : "Getting the speech model ready (first time downloads about 600 MB)…")
-                    .font(.callout.weight(.medium)).lineLimit(1)
-                Spacer(minLength: 0)
-            case .message(let text):
-                micButton
-                Image(systemName: "info.circle").foregroundStyle(.secondary)
-                Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                Spacer(minLength: 0)
-            case .idle:
-                micButton
-                VoiceWave(level: 0.3, barCount: 11, maxHeight: 18, animated: false)
-                Text("Hold to talk to Claude · or right ⌥ · tap for hands-free")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                Spacer(minLength: 0)
-            }
+        HStack(spacing: 12) {
+            micButton
+            content
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .frame(height: 48)
-        .background(Capsule().fill(Color.white))
-        .overlay(Capsule().strokeBorder(Color.black.opacity(0.08)))
-        .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
-        .foregroundStyle(Color.black.opacity(0.85))
+        .padding(.leading, 8)
+        .padding(.trailing, 14)
+        .frame(height: 64)
+        .frame(maxWidth: .infinity)
+        .background(.white, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.accent.opacity(note.phase == .recording ? 0.6 : 0.18), lineWidth: 1.5))
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+        .foregroundStyle(LahLah.ink)
         .environment(\.colorScheme, .light)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .background(Color.black)
         .onAppear {
             note.installKeyMonitor()
@@ -330,61 +325,61 @@ struct VoiceNoteBar: View {
         }
     }
 
-    // Holding: mic, timer, waveform and "slide to cancel"; the lock hint sits above the mic.
-    private var holdingControls: some View {
-        Group {
-            micButton
-                .overlay(alignment: .top) {
-                    Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(.secondary)
-                        .opacity(drag.height < -10 ? 1 : 0.5)
-                        .offset(y: -12)
+    @ViewBuilder private var content: some View {
+        switch note.phase {
+        case .recording:
+            Text(timeText).font(.callout.monospacedDigit().weight(.semibold))
+            VoiceWave(level: note.level)
+            if note.locked {
+                Spacer(minLength: 4)
+                Button { note.stop(send: false) } label: {
+                    Image(systemName: "trash").font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.red).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
-            recordingDot
-            Text(timeText).font(.callout.monospacedDigit().weight(.medium))
-            VoiceWave(level: note.level, maxHeight: 28)
-            Text(cancelled ? "Release to cancel" : "‹ Slide to cancel")
-                .font(.callout).foregroundStyle(cancelled ? .red : .secondary)
-                .lineLimit(1)
-                .offset(x: max(-60, min(0, drag.width / 2)))
+                .buttonStyle(.plain)
+                .help("Discard this voice note")
+                sendButton
+            } else {
+                Text(cancelled ? "Release to cancel" : "Release to send · ‹ slide to cancel")
+                    .font(.callout).foregroundStyle(cancelled ? Color.red : LahLah.muted)
+                    .lineLimit(1)
+                    .offset(x: max(-60, min(0, drag.width / 2)))
+                Spacer(minLength: 0)
+            }
+        case .transcribing:
+            ProgressView().controlSize(.small)
+            Text(note.modelReady ? "Writing your message to \(agentName)…"
+                                 : "Getting the speech model ready (first time downloads about 600 MB)…")
+                .font(.callout.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 0)
+        case .message(let text):
+            Image(systemName: "info.circle").foregroundStyle(LahLah.muted)
+            Text(text).font(.callout).foregroundStyle(LahLah.muted).lineLimit(2)
+            Spacer(minLength: 0)
+        case .idle:
+            VoiceWave(level: hovering ? 0.5 : 0.3, barCount: 9, maxHeight: 24)
+            Text("Click the mic, talk to \(agentName), then Send · or hold to talk · or right ⌥")
+                .font(.system(size: 14, weight: .medium)).foregroundStyle(LahLah.muted)
+                .lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 0)
         }
     }
 
-    // Hands-free: delete, timer + waveform, and Send.
-    private var lockedControls: some View {
-        Group {
-            Button { note.stop(send: false) } label: {
-                Image(systemName: "trash").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .frame(width: micSize, height: micSize)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Discard this voice note")
-            recordingDot
-            Text(timeText).font(.callout.monospacedDigit().weight(.medium))
-            VoiceWave(level: note.level, maxHeight: 28)
-            Spacer(minLength: 4)
-            Button { note.stop(send: true) } label: {
-                Label("Send", systemImage: "arrow.up")
-                    .font(.callout.weight(.semibold))
-                    .labelStyle(.titleAndIcon)
-                    .padding(.horizontal, 14)
-                    .frame(height: 32)
-                    .foregroundStyle(Theme.onAccent)
-                    .background(Capsule().fill(Theme.accent))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.return, modifiers: [])
-            .help("Send to Claude (Return)")
+    /// Send: accent capsule, white "↑ Send". Return also sends.
+    private var sendButton: some View {
+        Button { note.stop(send: true) } label: {
+            Label("Send", systemImage: "arrow.up")
+                .font(.callout.weight(.semibold))
+                .labelStyle(.titleAndIcon)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .foregroundStyle(.white)
+                .background(Theme.accent, in: Capsule())
+                .contentShape(Capsule())
         }
-    }
-
-    private var recordingDot: some View {
-        Circle().fill(Color.red).frame(width: 8, height: 8)
-            .opacity(Int(note.elapsed * 2) % 2 == 0 ? 1 : 0.35)
-            .accessibilityLabel("Recording")
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: [])
+        .help("Send to \(agentName) (Return)")
     }
 
     private var timeText: String {
@@ -392,25 +387,27 @@ struct VoiceNoteBar: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    /// LahLah's mark: a white disc with an accent ring. It fills with the accent while recording
-    /// and a halo follows the voice.
+    /// The mic inside the pill: a light accent disc with an accent ring (red and pulsing while
+    /// recording). Click once to start hands-free, then Send; or hold to talk and release to send.
     private var micButton: some View {
         let recording = note.phase == .recording
+        let tint = recording ? Color.red : Theme.accent
         return Image(systemName: recording ? "mic.fill" : "mic")
-            .font(.system(size: micSize * 0.44, weight: .semibold))
-            .foregroundStyle(recording ? Theme.onAccent : Theme.accent)
+            .font(.system(size: micSize * 0.42, weight: .semibold))
+            .foregroundStyle(recording ? .white : tint)
             .frame(width: micSize, height: micSize)
-            .background(Circle().fill(recording ? Theme.accent : (hovering ? Theme.accent.opacity(0.12) : Color.white)))
-            .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 2.5))
+            .background(Circle().fill(recording ? tint : tint.opacity(hovering ? 0.22 : 0.14)))
+            .overlay(Circle().strokeBorder(tint, lineWidth: 2.5))
             .background(
                 Circle()
-                    .fill(Theme.accent.opacity(recording ? 0.25 : 0))
-                    .scaleEffect(recording ? 1.1 + CGFloat(note.level) * 0.35 : 1)
+                    .fill(tint.opacity(recording ? 0.25 : 0))
+                    .scaleEffect(recording ? 1.15 + CGFloat(note.level) * 0.45 : 1)
             )
+            .scaleEffect(hovering && !recording ? 1.05 : 1)
             .animation(.easeOut(duration: 0.12), value: note.level)
             .animation(.easeOut(duration: 0.15), value: note.phase)
             .animation(.easeOut(duration: 0.15), value: hovering)
-            .padding(3)                     // a slightly larger click target than the disc
+            .frame(width: micSize + 8, height: micSize + 8)
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .gesture(
@@ -430,50 +427,47 @@ struct VoiceNoteBar: View {
                         let held = pressStart.map { Date().timeIntervalSince($0) } ?? 0
                         pressStart = nil
                         drag = .zero
-                        guard note.phase == .recording, !note.locked else { return }
+                        guard note.phase == .recording else { return }
+                        if note.locked {
+                            // Clicking the mic again while hands-free sends, like Send.
+                            if held < 0.35, !cancelled { note.stop(send: true) }
+                            return
+                        }
                         if cancelled {
                             note.stop(send: false)
                         } else if held < 0.35 {
-                            note.locked = true          // a tap: keep recording hands-free
+                            note.locked = true          // a click: keep recording hands-free
                         } else {
-                            note.stop(send: true)       // released: send
+                            note.stop(send: true)       // held and released: send
                         }
                         cancelled = false
                     }
             )
-            .help("Hold to talk, release to send. Slide left to cancel, up to lock. Tap for hands-free.")
-            .accessibilityLabel("Voice note to Claude")
+            .help("Click once, talk, then press Send (or click the mic again). Or hold to talk and release to send.")
+            .accessibilityLabel("Voice note to \(agentName)")
             .accessibilityAddTraits(.isButton)
     }
 }
 
-/// LahLah Voice's wave: a symmetric row of bars that swells with the voice and ripples while
-/// it listens. Every fourth bar is in the accent colour.
+/// LahLah Voice's wave: a symmetric row of small capsules in ink, every fourth one in the accent, that
+/// swells with the voice and ripples while it listens (quiet, it reads as a dotted line).
 private struct VoiceWave: View {
     var level: Float
     var barCount = 27
-    var maxHeight: CGFloat = 34
-    var animated = true
+    var maxHeight: CGFloat = 32
 
     var body: some View {
-        if animated {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                bars(context.date.timeIntervalSinceReferenceDate)
+        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 4) {
+                ForEach(0..<barCount, id: \.self) { index in
+                    Capsule()
+                        .fill(index % 4 == 0 ? Theme.accent : LahLah.ink)
+                        .frame(width: 4, height: height(index, time))
+                }
             }
-        } else {
-            bars(0)
+            .frame(height: maxHeight)
         }
-    }
-
-    private func bars(_ time: Double) -> some View {
-        HStack(spacing: 4) {
-            ForEach(0..<barCount, id: \.self) { index in
-                Capsule()
-                    .fill(index % 4 == 0 ? Theme.accent : Color.black.opacity(0.8))
-                    .frame(width: 3.5, height: height(index, time))
-            }
-        }
-        .frame(height: maxHeight)
         .accessibilityHidden(true)
     }
 

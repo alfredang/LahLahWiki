@@ -32,6 +32,8 @@ struct LinkIndex: Sendable {
     private(set) var incoming: [URL: [URL]] = [:]
     /// Normalised name → page.
     private(set) var names: [String: URL] = [:]
+    /// True when a `localOnly` build left out pages that are still in iCloud.
+    private(set) var isPartial = false
     /// The page script, built once per index (it is the same for every page).
     private(set) var pageScript = ""
 
@@ -94,11 +96,15 @@ struct LinkIndex: Sendable {
     /// Scans every HTML page under `root` (skipping hidden and `_`-prefixed files). Cheap
     /// enough to run on each refresh for libraries of a few thousand pages; call it off the
     /// main thread.
-    static func build(root: URL) -> LinkIndex {
+    ///
+    /// `localOnly` leaves out pages whose text is only in iCloud and asks for their downloads
+    /// instead of waiting for them, so the pages already here can be listed at once.
+    static func build(root: URL, localOnly: Bool = false) -> LinkIndex {
         var index = LinkIndex()
         let fm = FileManager.default
         guard let walker = fm.enumerator(at: root,
-                                         includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey],
+                                         includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey,
+                                                                      .ubiquitousItemDownloadingStatusKey],
                                          options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return index }
         var files: [(URL, String)] = []
         let known = textCache.contents
@@ -113,6 +119,10 @@ struct LinkIndex: Sendable {
             let text: String
             if let cached = known[page], let values, cached.modified == values.contentModificationDate, cached.size == values.fileSize {
                 text = cached.text
+            } else if localOnly, isOnlyInCloud(url) {
+                try? fm.startDownloadingUbiquitousItem(at: url)
+                index.isPartial = true
+                continue
             } else if let read = try? String(contentsOf: url, encoding: .utf8) {
                 text = read
             } else {
@@ -167,6 +177,12 @@ struct LinkIndex: Sendable {
         }
         index.pageScript = index.makeScript()
         return index
+    }
+
+    /// True when iCloud holds the page and this device doesn't: reading it waits for a download.
+    private static func isOnlyInCloud(_ url: URL) -> Bool {
+        let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+        return status == .notDownloaded
     }
 
     private mutating func register(_ name: String, _ url: URL, overwrite: Bool = true) {

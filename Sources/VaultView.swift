@@ -33,6 +33,11 @@ struct VaultView: View {
         .task {
             store.restoreVaultIfNeeded()
             #if DEBUG
+            // `-debugOpenLibrary <path>` opens a folder the way the iCloud picker does (saving the
+            // bookmark), so a plain relaunch afterwards tests that the choice is remembered.
+            if let path = UserDefaults.standard.string(forKey: "debugOpenLibrary") {
+                store.openVault(at: URL(fileURLWithPath: path, isDirectory: true))
+            }
             // `-debugSelect <path relative to the library>` opens a page (screenshots, UI checks).
             if let rel = UserDefaults.standard.string(forKey: "debugSelect"), let root = store.rootURL {
                 store.select(root.appendingPathComponent(rel))
@@ -67,9 +72,32 @@ struct VaultView: View {
     @ViewBuilder
     private var sidebar: some View {
         if store.rootNode == nil {
+            #if os(iOS)
+            if store.cloudConnecting {
+                VStack(spacing: 14) {
+                    ProgressView()
+                    Text("Getting your library from iCloud…")
+                        .font(.callout).foregroundStyle(Theme.mutedInk)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                emptyVault
+            }
+            #else
             emptyVault
+            #endif
         } else {
             List(selection: $store.selectedFileURL) {
+                #if os(iOS)
+                if store.isLocalOnlyLibrary {
+                    Section { ICloudOffNote() }
+                } else if store.pendingDownloads > 0 {
+                    Section {
+                        Label("Downloading \(store.pendingDownloads) from iCloud…", systemImage: "icloud.and.arrow.down")
+                            .font(.callout).foregroundStyle(Theme.mutedInk)
+                    }
+                }
+                #endif
                 if store.isFilteringByTag {
                     let results = store.tagResults
                     Section(results.count == 1 ? "1 result" : "\(results.count) results") {
@@ -227,6 +255,24 @@ struct VaultView: View {
     private func startNewFile() { newName = "Untitled"; showNewFile = true }
     private func startNewFolder() { newName = "New Folder"; showNewFolder = true }
 }
+
+#if os(iOS)
+/// Shown while the library is the app's own folder on this device, which happens only when
+/// iCloud Drive is off. With iCloud on, the app opens its iCloud library by itself.
+struct ICloudOffNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("iCloud is off", systemImage: "icloud.slash")
+                .font(.headline)
+                .foregroundStyle(Theme.accent)
+            Text("This library is only on this device. Sign in to iCloud and turn on iCloud Drive in the Settings app, and your topics from the Mac appear here by themselves.")
+                .font(.callout)
+                .foregroundStyle(Theme.mutedInk)
+        }
+        .padding(.vertical, 6)
+    }
+}
+#endif
 
 /// Simple full-bleed viewer for image attachments selected in the tree.
 struct ImageFileView: View {

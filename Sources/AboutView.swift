@@ -10,7 +10,17 @@ struct AboutView: View {
         #endif
     }
 
+    private static var libraryPlace: String {
+        #if os(macOS)
+        "Documents/\(TopicLibrary.folderName) by default, or the LahLah Wiki folder in your iCloud Drive"
+        #else
+        "the LahLah Wiki folder in your iCloud Drive, or this device when iCloud is off"
+        #endif
+    }
+
     private let developerURL = URL(string: "https://www.tertiaryinfotech.com")!
+    private let privacyURL = URL(string: "https://www.tertiaryinfotech.com/privacy")!
+    private let termsURL = URL(string: "https://www.tertiaryinfotech.com/terms")!
 
     private var versionString: String { Bundle.main.appVersion }
 
@@ -26,7 +36,7 @@ struct AboutView: View {
                             .resizable()
                             .frame(width: 44, height: 44)
                             .accessibilityHidden(true)
-                        Text("Wiki LLM").font(.title3.bold())
+                        Text("LahLah Wiki").font(.title3.bold())
                     }
                     Text(Self.summary)
                         .foregroundStyle(Theme.mutedInk)
@@ -43,6 +53,16 @@ struct AboutView: View {
                         Label("tertiaryinfotech.com", systemImage: "globe")
                     }
                     .padding(.vertical, 14)
+                    Divider()
+                    Link(destination: privacyURL) {
+                        Label("Privacy Policy", systemImage: "hand.raised")
+                    }
+                    .padding(.vertical, 14)
+                    Divider()
+                    Link(destination: termsURL) {
+                        Label("Terms of Use", systemImage: "doc.text")
+                    }
+                    .padding(.vertical, 14)
                 }
                 .padding(.horizontal, 16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -56,7 +76,7 @@ struct AboutView: View {
                 }
                 .appCard()
 
-                Text("Your topics are plain HTML files in a folder on your device (Documents/\(TopicLibrary.folderName) by default). Nothing is locked in a proprietary store.")
+                Text("Your topics are plain HTML files in a folder you control: \(Self.libraryPlace). Nothing is locked in a proprietary store.")
                     .font(.footnote)
                     .foregroundStyle(Theme.mutedInk)
             }

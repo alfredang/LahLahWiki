@@ -8,6 +8,10 @@ struct SettingsView: View {
 
     @State private var showRename = false
     @State private var renameText = ""
+    #if os(iOS)
+    // The Topics tab's folder picker can't open from this tab, so Settings has its own.
+    @State private var showImporter = false
+    #endif
 
     var body: some View {
         ScrollView {
@@ -33,6 +37,46 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 14)
                     Divider()
+                    #if os(iOS)
+                    HStack {
+                        Label("Sync", systemImage: store.isLocalOnlyLibrary ? "iphone" : "icloud")
+                        Spacer()
+                        Text(store.isLocalOnlyLibrary ? "On this device only (iCloud is off)"
+                             : store.pendingDownloads > 0 ? "Downloading \(store.pendingDownloads)…"
+                             : store.isCloudLibrary ? "iCloud, up to date" : "Folder from Files")
+                            .foregroundStyle(Theme.mutedInk)
+                    }
+                    .padding(.vertical, 14)
+                    if !store.isCloudLibrary {
+                        Divider()
+                        Button {
+                            store.openCloudLibrary()
+                        } label: {
+                            Label("Use the iCloud Library", systemImage: "icloud")
+                        }
+                        .padding(.vertical, 14)
+                    }
+                    Divider()
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Label("Open Another Folder…", systemImage: "folder")
+                    }
+                    .padding(.vertical, 14)
+                    #else
+                    if store.canMoveToCloud {
+                        Button {
+                            store.offerCloudMoveIfNeeded(force: true)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Label("Move Library to iCloud…", systemImage: "icloud.and.arrow.up")
+                                Text("So it appears on your iPhone and iPad by itself")
+                                    .font(.caption).foregroundStyle(Theme.mutedInk)
+                            }
+                        }
+                        .padding(.vertical, 14)
+                        Divider()
+                    }
                     Button {
                         store.requestOpenVault()
                     } label: {
@@ -46,6 +90,7 @@ struct SettingsView: View {
                         Label("Open Default Library (Documents/\(TopicLibrary.folderName))", systemImage: "house")
                     }
                     .padding(.vertical, 14)
+                    #endif
                 }
                 .padding(.horizontal, 16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -130,7 +175,11 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.background)
-        // Bridge the importer used elsewhere — settings just toggles the request flag.
+        #if os(iOS)
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.folder]) { result in
+            if case let .success(url) = result { store.openVault(at: url) }
+        }
+        #endif
     }
 }
 

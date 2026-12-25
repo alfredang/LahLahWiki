@@ -2,4 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIconName</key><string>AppIcon</string>
+  <!-- Shows the app's iCloud library as a "LahLah Wiki" folder in iCloud Drive (Files / Finder). -->
+  <key>NSUbiquitousContainers</key>
+  <dict>
+    <key>iCloud.com.tertiaryinfotech.markdownapp</key>
+    <dict>
+      <key>NSUbiquitousContainerIsDocumentScopePublic</key><true/>
+      <key>NSUbiquitousContainerName</key><string>LahLah Wiki</string>
+      <key>NSUbiquitousContainerSupportedFolderLevels</key><string>Any</string>
+    </dict>
+  </dict>
 </dict></plist>

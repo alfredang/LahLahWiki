@@ -1,0 +1,64 @@
+{
+  "name": "lahlah-wiki",
+  "productName": "LahLah Wiki",
+  "version": "1.6.0",
+  "private": true,
+  "type": "module",
+  "description": "LahLah Wiki for Windows: a wiki of linked HTML pages in a folder you own, with Claude Code beside it to research, write and maintain them.",
+  "author": "Tertiary Infotech Academy Pte Ltd",
+  "license": "MIT",
+  "homepage": "https://github.com/alfredang/lahlahwikiapp",
+  "main": "app-dist/main.mjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "e2e": "node tests/e2e.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "dist:win": "npm run build && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "marked": "16.4.1",
+    "playwright-core": "1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "com.tertiaryinfotech.lahlahwiki.windows",
+    "productName": "LahLah Wiki",
+    "executableName": "LahLah Wiki",
+    "copyright": "Copyright © 2026 Tertiary Infotech Academy Pte Ltd",
+    "directories": { "output": "release", "buildResources": "resources" },
+    "files": ["dist/**", "app-dist/**", "package.json", "!node_modules/node-pty/prebuilds/darwin-*/**", "!node_modules/node-pty/{deps,src,third_party,scripts,build}/**", "!**/*.pdb"],
+    "extraResources": [{ "from": "resources/web", "to": "web" }],
+    "asar": true,
+    "asarUnpack": ["node_modules/node-pty/**"],
+    "npmRebuild": false,
+    "publish": null,
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "LahLah-Wiki-windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LahLah Wiki",
+      "uninstallDisplayName": "LahLah Wiki",
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    }
+  }
+}

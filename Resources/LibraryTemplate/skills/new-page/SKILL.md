@@ -21,7 +21,7 @@ description: Create a new topic, subtopic or page in this library correctly from
    ```
 
    Libraries: `d3`, `plot`, `jsxgraph`, `mermaid`, `matter`, `highlight` (KaTeX and click-to-zoom are always included).
-   Topic `index.html` tags decide the sidebar section: `math`, `physics`, `certification`.
+   Topic `index.html` tags decide the sidebar section: `math`, `physics`, `certification`, `swda`.
 4. **Write it** following `insight-pages` (shape, intuition handling, insight test), with all maths
    and numbers in LaTeX (`latex-math`) and a visual that reveals something (`rich-visuals`). Write
    the skeleton first so the person sees the page appear, then fill it.

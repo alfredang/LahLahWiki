@@ -3,7 +3,7 @@ name: latex-math
 description: How to render numbers and maths in this app — every formula, matrix, vector, equation, quantity with units, scientific number, fraction and symbol in library pages is LaTeX, typeset offline by KaTeX from _assets/katex. Use whenever a page or a Discussion answer contains mathematics, physics, numbers with units or notation, when converting old plain-text maths (<span class="m">, "(a b ; c d)" matrices), and before filing any page. Includes a checker that renders every formula and reports errors.
 ---
 
-# Numbers and maths in LaTeX, for the Wiki LLM app
+# Numbers and maths in LaTeX, for the LahLah Wiki app
 
 All mathematics is written in **LaTeX** and typeset by **KaTeX**, which ships offline in
 `_assets/katex/`. Never write maths as plain text or Unicode look-alikes (`x^2`, `√2`, `ℚ`,
@@ -24,7 +24,7 @@ library root (`Topic/page.html` → `../_assets/`, `Topic/01 Sub/page.html` → 
   throwOnError:false})"></script>
 ```
 
-The Wiki LLM app also loads KaTeX by itself for any page that contains `\(` or `\[`, but include
+The LahLah Wiki app also loads KaTeX by itself for any page that contains `\(` or `\[`, but include
 it anyway so the page renders in a plain browser too.
 
 ## Writing the maths

@@ -1,23 +1,34 @@
-# Wiki LLM
+# LahLah Wiki
 
-A **native knowledge-building app for Mac, iPad and iPhone**. Knowledge lives in a **Topics
+<img src="Sources/Assets.xcassets/Logo.imageset/logo.png" alt="LahLah Wiki icon: a W of linked pages in an orange ring" width="96">
+
+A wiki you own, for **Mac, Windows, iPhone, iPad and Android**. Knowledge lives in a **Topics
 library**: a plain folder whose sub-folders are topics, each holding numbered subtopics and
 self-contained **HTML pages** that can be visual, animated and interactive, with every formula in
-LaTeX. On the Mac, **Claude Code** runs in a built-in terminal and leads a **team of nine agents**
-that write and maintain those pages as an
+LaTeX. On the Mac and on Windows, **Claude Code** runs in a built-in terminal and leads a **team of
+nine agents** that write and maintain those pages as an
 [LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): one that captures
 your own intuitions, tests and extends them, and turns them into notes you can explain to others.
 
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20iPadOS%20%7C%20iOS-blue)](https://developer.apple.com)
-[![Swift](https://img.shields.io/badge/Swift-5.9-orange?logo=swift)](https://swift.org)
-[![UI](https://img.shields.io/badge/UI-SwiftUI-0A84FF?logo=swift)](https://developer.apple.com/xcode/swiftui/)
-[![Terminal](https://img.shields.io/badge/Terminal-SwiftTerm-2ea44f)](https://github.com/migueldeicaza/SwiftTerm)
-[![Xcode](https://img.shields.io/badge/Xcode-26-1575F9?logo=xcode)](https://developer.apple.com/xcode/)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20iOS%20%7C%20iPadOS%20%7C%20Android-E8743B)](#download)
+[![Swift](https://img.shields.io/badge/Swift-5-orange?logo=swift)](https://swift.org)
+[![Electron](https://img.shields.io/badge/Windows-Electron%20%2B%20TypeScript-47848F?logo=electron&logoColor=white)](windows)
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 
-<a href="https://apps.apple.com/us/app/tertiary-markdown/id6782659815"><img src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" alt="Download Wiki LLM on the App Store" height="44"></a>
+Until version 1.5 this app was called Wiki LLM.
 
-> 📲 **Now on the App Store** — [**Download Wiki LLM**](https://apps.apple.com/us/app/tertiary-markdown/id6782659815) for Mac, iPad, and iPhone.
+## Download
+
+| Platform | Get it | Notes |
+| --- | --- | --- |
+| **Mac** | [**LahLah-Wiki-mac.dmg**](https://github.com/alfredang/lahlahwikiapp/releases/latest/download/LahLah-Wiki-mac.dmg) | macOS 14 or later, Apple silicon and Intel. Notarized by Apple. |
+| **Windows** | [**LahLah-Wiki-windows.exe**](https://github.com/alfredang/lahlahwikiapp/releases/latest/download/LahLah-Wiki-windows.exe) | Windows 10 or 11, 64-bit. Not code-signed: see below. |
+| **iPhone and iPad** | [**App Store**](https://apps.apple.com/app/id6782659815) | iOS and iPadOS 17 or later. |
+| **Android** | [**lahlahwikiapp_android**](https://github.com/alfredang/lahlahwikiapp_android) | Android 8 or later. Not on Google Play yet. |
+
+**Windows SmartScreen** may say "Windows protected your PC", because the installer carries no
+publisher certificate. If you downloaded it from this repository, choose **More info**, then **Run
+anyway**. It installs for your user only and needs no administrator rights.
 
 ## Features
 
@@ -47,9 +58,25 @@ your own intuitions, tests and extends them, and turns them into notes you can e
 - 📝 **Markdown too** — `.md` files open in an Edit · Split · Preview editor with images, tables
   and interactive checklists.
 - 🎨 **Light, Dark or System** appearance, which pages follow.
-- 🍏 **One codebase, three platforms** — SwiftUI multiplatform.
+- ☁️ **iCloud library** — on a Mac, iPhone and iPad signed in to the same Apple ID, the same topics
+  appear on each with no folder to pick.
 
-### 🖥 Mac: the agent panel and the agent team
+### What each version has
+
+| | Mac | Windows | iPhone, iPad | Android |
+| --- | :---: | :---: | :---: | :---: |
+| Topics, pages, links, backlinks, tags, search | ✓ | ✓ | ✓ | ✓ |
+| LaTeX, diagrams and animations, offline | ✓ | ✓ | ✓ | ✓ |
+| Create, edit, rename and delete | ✓ | ✓ | ✓ (page source: Markdown only) | ✓ |
+| Claude Code, Codex and terminal panel | ✓ | ✓ | | |
+| 3D graph | ✓ | ✓ | | |
+| Voice notes to the agent | ✓ | | | |
+| Library in iCloud | ✓ | | ✓ | |
+| Import and export as ZIP | | | | ✓ |
+
+A library is the same folder on all of them, so you can copy or sync it between devices however you like.
+
+### 🖥 Mac and Windows: the agent panel and the agent team
 
 The right-hand panel holds the terminals: Claude Code, Codex and a plain shell, each in a real pty
 ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)) started in the library folder, so Claude
@@ -80,8 +107,10 @@ with a "How to explain it" section, and every question you ask is kept in a comp
 section at the bottom of its page. The Agents section of the sidebar shows every agent's
 model, tools, skills and instructions.
 
-> ⚠️ Claude Code runs with `--dangerously-skip-permissions`, in the library folder, so it can
-> change files there without asking. Keep your library backed up.
+> ⚠️ **On the Mac**, Claude Code starts by itself with `--dangerously-skip-permissions`, in the library
+> folder: it can change files and run commands without asking. Keep your library backed up. **On
+> Windows**, it starts when you press the button, writes pages without asking and still asks before it
+> runs commands.
 
 ## Screenshots
 
@@ -96,13 +125,13 @@ iPhone and iPad:
 | Area | Choice |
 | --- | --- |
 | Language | Swift 5 |
-| UI | SwiftUI (multiplatform: iOS 17+ / macOS 14+) |
+| UI | SwiftUI (multiplatform: iOS 17+ / macOS 14+); Electron and TypeScript on Windows; Kotlin and Jetpack Compose on Android |
 | Pages | `WKWebView` with a page script for wikilinks, hover previews and KaTeX |
 | Page libraries | KaTeX, D3, Observable Plot, JSXGraph, Mermaid, Matter.js, highlight.js (offline) |
 | Speech | [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) (Whisper large-v3 turbo, on-device) |
 | Graph view | [3d-force-graph](https://github.com/vasturiano/3d-force-graph) (MIT, bundles three.js) |
 | Markdown | Custom dependency-free block parser with native SwiftUI rendering |
-| Terminal | [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.11.2 (macOS) |
+| Terminal | [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) 1.11.2 (macOS); [xterm.js](https://xtermjs.org) and [node-pty](https://github.com/microsoft/node-pty) (Windows) |
 | Agents | [Claude Code](https://claude.com/claude-code) (agent teams) and Codex CLIs, installed separately |
 | Project gen | [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`project.yml`) |
 
@@ -143,6 +172,8 @@ Resources/
    ├─ agents/               #   the nine wiki-* agents → .claude/agents/
    └─ skills/               #   deep-insight, insight-pages, latex-math, rich-visuals,
                             #   discussion, wiki-graph, new-page → .claude/skills/
+windows/                    # The Windows app: Electron main process, window, shared model, tests
+scripts/                    # Icon, Mac DMG, iOS archive, signing profiles, copies for Windows and Android
 Tools/mdwiki                # Legacy helper for Markdown wikis, not used by Topics libraries
 ```
 
@@ -153,8 +184,8 @@ Requirements: **macOS 14+**, **Xcode 26+** and [XcodeGen](https://github.com/yon
 [Claude Code](https://claude.com/claude-code) CLI on your `PATH`.
 
 ```bash
-git clone https://github.com/alfredang/wikillmapp.git
-cd wikillmapp
+git clone https://github.com/alfredang/lahlahwikiapp.git
+cd lahlahwikiapp
 xcodegen generate            # creates MarkdownVault.xcodeproj from project.yml
 open MarkdownVault.xcodeproj # build & run for My Mac, an iPad or an iPhone
 ```
@@ -168,16 +199,32 @@ xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault -destination '
 xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault -destination 'generic/platform=iOS Simulator' build
 ```
 
-On first launch the app creates a library at `~/Documents/Tertiary Topics` (app Documents on iOS).
-Use ⌘O to open any other folder as a library.
+The iCloud entitlement needs a provisioning profile of your own team; without one, build with
+`CODE_SIGNING_ALLOWED=NO` for the simulator, or remove the iCloud keys from `project.yml`.
 
-**On iPhone and iPad:** if your Mac syncs Desktop & Documents to iCloud, the library is already in
-iCloud Drive. In the iOS app, open the folder (Files › iCloud Drive › Documents › Tertiary Topics);
-the app downloads every page and picks up the Mac's changes whenever you come back to it.
+**Where the library is:** in iCloud Drive › LahLah Wiki › Topics on Apple devices. Without iCloud it is
+`~/Documents/Tertiary Topics` on the Mac and the app's own folder on iPhone and iPad. On Windows it is
+`Documents\LahLah Wiki`. Use ⌘O, or the folder path at the bottom left on Windows, to open any other
+folder as a library.
 
-> The Mac build in this repo runs **without the App Sandbox** so its terminals can start a real
-> login shell. That makes this build **not App Store eligible**; keep it for personal and
-> development use.
+> The Mac app runs **without the App Sandbox** so its terminals can start a real login shell. That is why
+> it is a notarized download and not in the Mac App Store.
+
+### Windows app
+
+Needs Node.js 22 or later and Python 3 (to copy the shared page scripts).
+
+```sh
+cd windows
+npm ci
+npm test            # library rules and storage
+npm start           # build and open the app
+npm run e2e         # drive the built app: links, maths, editing, live reload, graph, sandbox, terminal
+npm run dist:win    # release/LahLah-Wiki-windows.exe (run on Windows)
+```
+
+A wiki page can run scripts for its diagrams, so on Windows each page is shown in a sandboxed frame with
+no network access and no way to reach files outside the library.
 
 ## How a library is laid out
 
@@ -200,10 +247,11 @@ the app downloads every page and picks up the Mac's changes whenever you come ba
 
 ## Developer
 
-**Tertiary Infotech Academy Pte Ltd** — [tertiaryinfotech.com](https://www.tertiaryinfotech.com)
+**Tertiary Infotech Academy Pte Ltd** · [tertiaryinfotech.com](https://www.tertiaryinfotech.com) ·
+[Privacy](https://www.tertiaryinfotech.com/privacy) · [Terms](https://www.tertiaryinfotech.com/terms)
 
 ## License
 
 MIT. Bundled third-party libraries keep their own licenses (KaTeX, Mermaid, Matter.js,
-3d-force-graph: MIT; D3, Observable Plot: ISC; JSXGraph: MIT or LGPL; highlight.js: BSD-3-Clause);
+3d-force-graph, marked, xterm.js, node-pty: MIT; D3, Observable Plot: ISC; JSXGraph: MIT or LGPL; highlight.js: BSD-3-Clause);
 license files sit beside each library in `Resources/`.

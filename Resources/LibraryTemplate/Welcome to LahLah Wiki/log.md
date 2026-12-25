@@ -1,3 +1,3 @@
-# Welcome to Wiki LLM log
+# Welcome to LahLah Wiki log
 
 Append a line here whenever this topic changes.

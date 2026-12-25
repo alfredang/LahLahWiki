@@ -1,11 +1,11 @@
 ---
 name: markdown-vault-dev
-description: Develop and manage the Wiki LLM app — build/run the macOS app, follow its SwiftUI architecture and conventions, and use the mdwiki CLI to manage vault Markdown content. Use when modifying app code, adding views/extensions, or updating notes in a vault.
+description: Develop and manage the LahLah Wiki app — build/run the macOS app, follow its SwiftUI architecture and conventions, and use the mdwiki CLI to manage vault Markdown content. Use when modifying app code, adding views/extensions, or updating notes in a vault.
 ---
 
-# Wiki LLM — Dev & Management Skill
+# LahLah Wiki — Dev & Management Skill
 
-Wiki LLM is a native SwiftUI Markdown editor (macOS/iPadOS/iOS). On macOS it is a VS Code-style
+LahLah Wiki is a native SwiftUI Markdown editor (macOS/iPadOS/iOS). On macOS it is a VS Code-style
 workspace (activity bar · explorer · editor · embedded terminals) with an extension marketplace.
 
 ## Build & run (macOS)
@@ -14,9 +14,9 @@ xcodegen generate                       # regenerate the project after editing p
 xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault \
   -destination 'platform=macOS' -configuration Debug -derivedDataPath /tmp/mvbuild build
 # install + launch
-rm -rf "/Applications/Wiki LLM.app"
-cp -R "/tmp/mvbuild/Build/Products/Debug/Wiki LLM.app" "/Applications/"
-open "/Applications/Wiki LLM.app"
+rm -rf "/Applications/LahLah Wiki.app"
+cp -R "/tmp/mvbuild/Build/Products/Debug/LahLah Wiki.app" "/Applications/"
+open "/Applications/LahLah Wiki.app"
 ```
 
 ## Architecture

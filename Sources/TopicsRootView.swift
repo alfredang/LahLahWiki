@@ -132,6 +132,20 @@ struct TopicsRootView: View {
             if let file = UserDefaults.standard.string(forKey: "debugTranscribe") {
                 Task { await VoiceNote.shared.debugTranscribe(file) }
             }
+            // `-debugCloudMove <folder>` moves a throwaway folder into the iCloud container
+            // (as "MoveTest") with the same code as the real library move, and writes the
+            // outcome to <folder>.result.txt.
+            if let path = UserDefaults.standard.string(forKey: "debugCloudMove") {
+                Task.detached {
+                    let from = URL(fileURLWithPath: path, isDirectory: true)
+                    var outcome = "no iCloud container"
+                    if let cloud = TopicLibrary.cloudLibraryURL() {
+                        let dest = cloud.deletingLastPathComponent().appendingPathComponent("MoveTest", isDirectory: true)
+                        outcome = (VaultStore.moveLibrary(from: from, to: dest) ?? "moved") + "\n" + dest.path
+                    }
+                    try? outcome.write(toFile: path + ".result.txt", atomically: true, encoding: .utf8)
+                }
+            }
             // `-debugPane agents` opens a pane outside the topics tree.
             if let name = UserDefaults.standard.string(forKey: "debugPane") {
                 pane = SupportPane(rawValue: name)
@@ -148,6 +162,16 @@ struct TopicsRootView: View {
             reloadTeam()
         }
         .onChange(of: store.selectedFileURL) { _, url in revealInTree(url) }
+        .alert("Move your library to iCloud?", isPresented: $store.cloudMoveOffered) {
+            Button("Move to iCloud") { store.moveLibraryToCloud() }
+            Button("Not Now", role: .cancel) { store.declineCloudMove() }
+        } message: {
+            Text("Your iPhone and iPad can only open this app's own iCloud folder (iCloud Drive › LahLah Wiki › Topics). Moving the library there makes every topic appear on them by itself. Documents/\(TopicLibrary.folderName) stays as a link to the new place, and the agents restart in it.")
+        }
+        .alert("The library could not be moved", isPresented: Binding(get: { store.cloudMoveError != nil },
+                                                                     set: { if !$0 { store.cloudMoveError = nil } })) {
+            Button("OK", role: .cancel) { }
+        } message: { Text(store.cloudMoveError ?? "") }
         .onChange(of: store.openVaultRequested) { _, requested in
             guard requested else { return }
             store.openVaultRequested = false
@@ -335,7 +359,7 @@ struct TopicsRootView: View {
                 .buttonStyle(.borderless)
                 .help("Open another library folder (⌘O)")
             }
-            Text("Wiki LLM \(Bundle.main.appVersion)")
+            Text("LahLah Wiki \(Bundle.main.appVersion)")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.tertiary)
                 .help("App version (build)")

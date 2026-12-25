@@ -1,9 +1,9 @@
-# CLAUDE.md — Wiki LLM (Topics · HTML LLM Wiki)
+# CLAUDE.md — LahLah Wiki (Topics · HTML LLM Wiki)
 
 Guidance for AI agents working on **this app's code** and on the **content inside a Topics
 library** opened by the app. `AGENTS.md` is a mirror of this file.
 
-> The app is a native SwiftUI knowledge-building app (macOS / iPadOS / iOS). Knowledge lives
+> The app is a native SwiftUI knowledge-building app (macOS / iPadOS / iOS), with Windows and Android versions of the same library. Knowledge lives
 > in a **Topics library** — a plain folder whose sub-folders are topics, each holding
 > numbered sub-topic folders and **self-contained HTML pages** (like Claude artifacts). On
 > macOS it uses the Planner app's layout: Topics sidebar · page view · **agent panel**
@@ -11,7 +11,7 @@ library** opened by the app. `AGENTS.md` is a mirror of this file.
 
 ## Mission
 
-Wiki LLM is the user's own **AI-for-science app**: a multi-agent system that generates new knowledge and
+LahLah Wiki is the user's own **AI-for-science app**: a multi-agent system that generates new knowledge and
 organizes knowledge. It is not an encyclopedia, and organizing knowledge is only the starting point. Its
 purpose is to help the user think and create new work:
 
@@ -83,7 +83,8 @@ partner and strengthen it until it can be built:
 
 ## How content works (what you edit)
 
-- Default library: `~/Documents/Tertiary Topics/` (iOS: app Documents). Any folder can be
+- Default library: the app's iCloud folder (iCloud Drive › LahLah Wiki › Topics); without iCloud,
+  `~/Documents/Tertiary Topics/` (iOS: app Documents). Any folder can be
   opened as a library (⌘O); the app seeds `CLAUDE.md`, `_template.html` and the offline page
   libraries in `_assets/` (KaTeX, D3, Observable Plot, JSXGraph, Mermaid, Matter.js, highlight.js)
   into it where missing, and on macOS the agents from `Resources/LibraryTemplate/agents/` and
@@ -122,9 +123,19 @@ partner and strengthen it until it can be built:
   newest first, older folded, never deleted), written only by the library's `discussion` skill
   script. On macOS the app writes the page on screen to `.claude/viewing.nosync` (iCloud skips
   `.nosync`), so the agent knows what "this page" is.
-- **iCloud**: the default library sits in iCloud Drive when the Mac syncs Desktop & Documents.
-  On iOS, open it from Files (iCloud Drive › Documents › Tertiary Topics); `VaultStore`
-  asks iOS to download every page (`syncFromICloud`) and refreshes when the app comes back.
+- **iCloud (no folder to pick)**: the library lives in the app's own iCloud container,
+  `iCloud.com.tertiaryinfotech.markdownapp` (iCloud Drive › LahLah Wiki › Topics;
+  `TopicLibrary.cloudLibraryURL()`, entitlements in `project.yml`). iOS can't open the Mac's
+  iCloud Drive folders without the Files picker, but it can always open its own container, so on
+  iOS `restoreVaultIfNeeded` → `openCloudLibrary` opens it at launch. On first launch it waits
+  for iCloud's file list (`NSMetadataQuery`) before creating anything, so it never seeds a
+  duplicate beside a library still arriving; the same query refreshes the tree when the Mac
+  changes pages. `syncFromICloud` asks iOS to download every page. With iCloud off, iOS uses the
+  on-device library and shows `ICloudOffNote`. A folder picked in Files (Settings › Open Another
+  Folder) is remembered with `library.customFolder`.
+  On the Mac the old default (`~/Documents/Tertiary Topics`) is offered a one-time move into the
+  container (`offerCloudMoveIfNeeded` → `moveLibraryToCloud`; also Settings › Move Library to
+  iCloud). The old path stays as a symlink. Never call `cloudLibraryURL()` on the main thread.
   Seeding treats an iCloud placeholder (`.name.icloud`) as present, so it never writes a
   default over a file still in iCloud.
 - To create or update content, just **write the files**. The app watches the folder (FSEvents)
@@ -140,11 +151,13 @@ partner and strengthen it until it can be built:
 - Tabs: **Claude Code** (`claude --dangerously-skip-permissions --model claude-opus-5-5 --effort
   high`, resumes with `--continue`),
   **Codex**, **Terminal** — all started in the library root so `CLAUDE.md` applies.
-- **Voice notes (WhatsApp / Telegram style):** `VoiceNote.swift` puts LahLah Voice's white pill (ringed mic, live wave) under the agent's
-  terminal. Hold the mic (or the right ⌥ key, a global hotkey that works in any app and needs Accessibility) to talk, release to send; slide left to cancel; slide
-  up or tap for hands-free with a Send button. Audio (16 kHz mono via `AVAudioEngine`) is
+- **Voice notes (LahLah Voice pill, same as the Planner app):** `VoiceNote.swift` puts LahLah Voice's white pill (48 pt
+  accent mic, live wave) under the agent's terminal. Click the mic, talk, then Send (or click the mic again); or hold the mic
+  (or the right ⌥ key, a global hotkey that works in any app and needs Accessibility) to talk and release to send; slide left
+  to cancel. The note goes to the agent in front (Codex when its tab is selected, otherwise Claude Code). Audio (16 kHz mono via `AVAudioEngine`) is
   transcribed on the Mac by WhisperKit (`argmax-oss-swift`, model `large-v3-v20240930_626MB`,
-  stored in `~/Library/Application Support/Wiki LLM/Whisper`, not iCloud), with a prompt of the
+  stored in
+  `~/Library/Application Support/LahLah Wiki/Whisper`, not iCloud), with a prompt of the
   open page's title/keywords and library titles (`VaultStore.voiceVocabulary`), then sent via
   `AgentPanelModel.submit`. Debug: `-debugTranscribe <audio file>` writes `<file>.txt`.
 - **Dictation apps** (e.g. LahLah Voice, Fn to dictate) also work: a paste on a page goes to the
@@ -164,8 +177,31 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
 - Project is generated by **XcodeGen** from `project.yml`. After editing `project.yml` or adding
   files under `Sources/`, run `xcodegen generate`.
 - Build: `xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault -destination 'platform=macOS' -configuration Debug build`
-- **Sandbox is OFF** (`com.apple.security.app-sandbox: false`) so embedded terminals can spawn a
-  real login shell. This build is **not App Store eligible** — keep it for personal/dev use.
+- **Name**: the app was Tertiary Markdown, then Wiki LLM (until 1.5); it is LahLah Wiki since 1.6. The
+  bundle id `com.tertiaryinfotech.markdownapp`, the iCloud container and the project name
+  `MarkdownVault` keep their old names on purpose: changing them would cut people off from their
+  library. `TopicLibrary.adoptOldFolder` renames folders that carried the old app name.
+- **Icon**: `swift scripts/icon/make_icon.swift` draws every platform's icon in the LahLah family
+  style. Never edit the PNGs.
+- **Signing (iCloud)**: the iCloud container entitlement needs a provisioning profile, and Xcode
+  on this Mac has no Apple ID, so automatic signing fails. `scripts/make_profiles.py` makes the
+  profiles with the App Store Connect API (the container itself can only be registered in the
+  developer portal). Certificates are chosen by SHA-1, because unusable ones share their names.
+  - Mac: `scripts/package_mac.sh` builds, signs with Developer ID, notarizes and writes
+    `dist/LahLah-Wiki-mac.dmg`; `scripts/package_mac.sh install` puts that same app in
+    `/Applications`. Always install that one: another signature makes macOS ask again for the
+    microphone and Accessibility.
+  - iOS: `scripts/archive_ios.sh [device]` writes the App Store `.ipa` and, with `device`, the same
+    code signed for a registered iPhone or iPad.
+- **Windows** (`windows/`, Electron and TypeScript) and **Android** (its own repo,
+  `lahlahwikiapp_android`, Kotlin) open the same library format. Their page scripts, zoom, graph and
+  library template are copied from here by `scripts/export_web.py`: change the Swift source or
+  `Resources/`, then run it. A change to the library rules (`LinkIndex`, tags, sections, new pages)
+  also belongs in `windows/shared/wiki.ts` and Android's `Wiki.kt`, which have unit tests.
+  Windows: `npm test`, `npm start`, `npm run build && npm run e2e`; `.github/workflows/windows.yml`
+  builds the installer, installs it and drives it on a real Windows machine.
+- **Sandbox is OFF on the Mac** (`com.apple.security.app-sandbox: false`) so embedded terminals can spawn a
+  real login shell. The Mac app is therefore **not App Store eligible** and ships as the notarized DMG.
 - Dependency: **SwiftTerm** pinned to 1.11.2 in `project.yml` (1.13 needs the Metal toolchain).
 
 ## macOS UI architecture (`#if os(macOS)`)
@@ -186,7 +222,8 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
 - `VaultStore` owns the library folder (bookmark key `library.bookmark`), file tree, live
   FSEvents refresh, and topic/subtopic/page CRUD; `TopicLibrary` holds layout constants,
   seeding and the HTML generators.
-- `WikiLinks.swift`: `LinkIndex` (built off-main on every refresh → `VaultStore.links`) and
+- `WikiLinks.swift`: `LinkIndex` (built off-main on every refresh → `VaultStore.links`; the first
+  build lists the pages already on this device, the next one adds those iCloud had evicted) and
   the page script `HTMLPageView` runs after load. It resolves `[[…]]`, styles internal and
   external links, and shows hover previews. `LinksBar` (in `TopicDetailView`) lists backlinks
   and outgoing links.
@@ -200,6 +237,8 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
 - Debug: launch with `-debugSelect "<path relative to the library>"` to open a page,
   `-debugPane agents` (or `graph`) to open a pane, `-debugAgent wiki-critic` to open one agent, and
   `-debugLibrary "<path>"` to open a throwaway library without touching the saved one.
+  `-debugCloudMove <folder>` moves a throwaway folder into the iCloud container with the real
+  move code and writes `<folder>.result.txt` (keep the folder outside `~/Documents`).
 
 ## Conventions
 

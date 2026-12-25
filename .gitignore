@@ -12,9 +12,9 @@ MarkdownVault.xcodeproj/
 # Signing / secrets
 *.p12
 *.mobileprovision
+*.provisionprofile
 *.cer
 AuthKey_*.p8
-ExportOptions.plist
 build_*.log
 
 # macOS

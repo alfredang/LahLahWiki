@@ -249,7 +249,7 @@ struct AgentPanel: View {
                 if model.tab(model.selected)?.exited == true { exitOverlay }
             }
             .clipped()
-            VoiceNoteBar()
+            VoiceNoteBar(agentName: model.selected == .codex ? "Codex" : "Claude")
         }
         .background(Color(nsColor: .textBackgroundColor))
         .onAppear { model.select(model.selected) }

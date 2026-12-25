@@ -58,6 +58,10 @@ final class VaultStore: ObservableObject {
         // A new key for the Topics library, so the first launch after the Markdown→HTML
         // revamp opens the library instead of an old Markdown vault.
         static let bookmark = "library.bookmark"
+        /// iOS: the person chose a folder in Files instead of the app's iCloud library.
+        static let customFolder = "library.customFolder"
+        /// macOS: the person declined moving the default library into the app's iCloud folder.
+        static let cloudMoveDeclined = "library.cloudMoveDeclined"
         static let showHidden = "settings.showHidden"
         static let sortAsc = "settings.sortAscending"
         static let recents = "vault.recents"
@@ -90,16 +94,21 @@ final class VaultStore: ObservableObject {
     func requestNewFile() { newFileRequested = true }
 
     // MARK: - Opening / restoring a vault
-    func openVault(at url: URL) {
+    func openVault(at url: URL, remember: Bool = true, seed: Bool = true) {
         stopAccessing()
-        // Non-sandboxed build: a scoped call isn't required, but harmless if it succeeds.
+        // Needed on iOS for a folder picked in Files; harmless in the non-sandboxed Mac build.
         if url.startAccessingSecurityScopedResource() {
             accessing = url
         }
-        TopicLibrary.seed(url)
+        if seed { TopicLibrary.seed(url) }
         clearTagFilter()
         rootURL = url
-        saveBookmark(for: url)
+        if remember {
+            saveBookmark(for: url)
+            #if os(iOS)
+            UserDefaults.standard.set(true, forKey: Keys.customFolder)
+            #endif
+        }
         addRecent(url)
         refresh()
         startWatching(url)
@@ -160,14 +169,220 @@ final class VaultStore: ObservableObject {
     }
     #endif
 
+    #if os(macOS)
+    // MARK: - Moving the Mac's library into the app's iCloud folder
+    // iPhone and iPad can only reach the app's own iCloud container without a folder picker, so
+    // the library has to live there for them to see it. The Mac's default library predates that
+    // (~/Documents/Tertiary Topics), so the app offers to move it once.
+
+    /// True while the app is asking whether to move the default library into iCloud.
+    @Published var cloudMoveOffered = false
+    /// Why the move failed, for an alert.
+    @Published var cloudMoveError: String?
+    @Published private(set) var cloudMoveRunning = false
+    private var cloudURL: URL?
+
+    /// True while the library is the old default folder, which iPhone and iPad can't see.
+    var canMoveToCloud: Bool {
+        guard let root = rootURL,
+              root.standardizedFileURL == TopicLibrary.defaultURL.standardizedFileURL else { return false }
+        // After a move the old path is a link to the iCloud folder: nothing left to move.
+        return (try? root.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true
+    }
+
+    /// Offers the move when the default library is open and iCloud is signed in.
+    /// `force` asks again after an earlier "Not Now" (Settings).
+    func offerCloudMoveIfNeeded(force: Bool = false) {
+        guard canMoveToCloud, !cloudMoveRunning,
+              force || !UserDefaults.standard.bool(forKey: Keys.cloudMoveDeclined) else { return }
+        Task.detached(priority: .utility) { [weak self] in
+            let cloud = TopicLibrary.cloudLibraryURL()
+            await MainActor.run {
+                guard let self else { return }
+                guard let cloud else {
+                    if force { self.cloudMoveError = "This Mac isn't signed in to iCloud Drive." }
+                    return
+                }
+                self.cloudURL = cloud
+                self.cloudMoveOffered = true
+            }
+        }
+    }
+
+    func declineCloudMove() {
+        UserDefaults.standard.set(true, forKey: Keys.cloudMoveDeclined)
+    }
+
+    func moveLibraryToCloud() {
+        guard canMoveToCloud, let old = rootURL, let cloud = cloudURL, !cloudMoveRunning else { return }
+        cloudMoveRunning = true
+        stopWatching()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let failure = VaultStore.moveLibrary(from: old, to: cloud)
+            await MainActor.run {
+                guard let self else { return }
+                self.cloudMoveRunning = false
+                if let failure {
+                    self.cloudMoveError = failure
+                    self.openVault(at: FileManager.default.fileExists(atPath: old.path) ? old : cloud)
+                } else {
+                    self.openVault(at: cloud)
+                }
+            }
+        }
+    }
+
+    /// Moves the library folder into the iCloud container and leaves a link at the old path, so
+    /// scripts and agents that use it keep working. If an iPhone already created the iCloud
+    /// library, the Mac's items are merged in and a clashing item there goes to the Trash.
+    /// Returns nil on success, otherwise what went wrong.
+    nonisolated static func moveLibrary(from old: URL, to cloud: URL) -> String? {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: cloud.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if !fm.fileExists(atPath: cloud.path) {
+                try fm.moveItem(at: old, to: cloud)
+            } else {
+                for item in try fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil) {
+                    if item.lastPathComponent == ".DS_Store" { continue }
+                    let target = cloud.appendingPathComponent(item.lastPathComponent)
+                    if fm.fileExists(atPath: target.path) {
+                        try fm.trashItem(at: target, resultingItemURL: nil)
+                    }
+                    try fm.moveItem(at: item, to: target)
+                }
+                try? fm.removeItem(at: old.appendingPathComponent(".DS_Store"))
+                // Only an empty folder is removed, so nothing is lost if something stayed behind.
+                guard try fm.contentsOfDirectory(atPath: old.path).isEmpty else { return nil }
+                try fm.removeItem(at: old)
+            }
+            try? fm.createSymbolicLink(at: old, withDestinationURL: cloud)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+    #endif
+
     #if os(iOS)
-    // MARK: - iCloud Drive on iPhone and iPad
-    // A library in iCloud Drive (e.g. the Mac's ~/Documents/Tertiary Topics, opened from Files)
-    // arrives on iOS as placeholders: a page isn't on the device until something asks for it,
-    // and until then it can't be read, linked or searched. Ask iOS to download every page, and
-    // refresh while the downloads land.
+    // MARK: - The app's iCloud library on iPhone and iPad
+    // The library lives in the app's own iCloud container (iCloud Drive › LahLah Wiki › Topics),
+    // which iOS opens without asking the person to pick a folder. The Mac keeps its library in
+    // the same place, so the topics just appear.
+
+    /// True from launch until the iCloud library is open (or found unavailable).
+    @Published private(set) var cloudConnecting = false
+    private var cloudRoot: URL?
+    private var cloudQuery: NSMetadataQuery?
+    private var cloudObservers: [NSObjectProtocol] = []
+    private var cloudRefreshWork: DispatchWorkItem?
+
+    /// True while the open library is the app's iCloud library.
+    var isCloudLibrary: Bool {
+        guard let rootURL, let cloudRoot else { return false }
+        return rootURL.standardizedFileURL == cloudRoot.standardizedFileURL
+    }
+
+    /// Opens the iCloud library, or the on-device one when the device isn't signed in to iCloud.
+    func openCloudLibrary() {
+        guard !cloudConnecting else { return }
+        cloudConnecting = true
+        UserDefaults.standard.set(false, forKey: Keys.customFolder)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let cloud = TopicLibrary.cloudLibraryURL()
+            await MainActor.run { self?.connectCloud(cloud) }
+        }
+    }
+
+    private func connectCloud(_ cloud: URL?) {
+        guard let cloud else {
+            cloudConnecting = false
+            openDefaultLibrary(remember: false)
+            return
+        }
+        cloudRoot = cloud
+        // Already on this device from an earlier launch: show it now, iCloud catches up after.
+        if FileManager.default.fileExists(atPath: cloud.path) {
+            finishCloudConnect(seed: false)
+        } else {
+            // First launch. Wait for iCloud's file list before creating anything: a folder made
+            // here while the Mac's library is still on its way would arrive as a duplicate.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+                guard let self, self.cloudConnecting else { return }
+                self.finishCloudConnect(seed: true)
+            }
+        }
+        startCloudQuery()
+    }
+
+    private func finishCloudConnect(seed: Bool) {
+        guard cloudConnecting, let cloud = cloudRoot else { return }
+        cloudConnecting = false
+        if seed { TopicLibrary.seedWelcomeIfNew(cloud) }
+        openVault(at: cloud, remember: false, seed: seed)
+    }
+
+    /// Watches iCloud's file list for the container: tells a new library from one still
+    /// arriving, and refreshes when the Mac adds or changes pages while the app is open.
+    private func startCloudQuery() {
+        guard cloudQuery == nil else { return }
+        let query = NSMetadataQuery()
+        query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
+        query.predicate = NSPredicate(format: "%K LIKE '*'", NSMetadataItemFSNameKey)
+        let center = NotificationCenter.default
+        cloudObservers = [
+            center.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.cloudListArrived() }
+            },
+            center.addObserver(forName: .NSMetadataQueryDidUpdate, object: query, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleCloudRefresh() }
+            },
+        ]
+        cloudQuery = query
+        query.start()
+    }
+
+    private func cloudListArrived() {
+        guard let query = cloudQuery else { return }
+        if cloudConnecting {
+            query.disableUpdates()
+            let marker = "/Documents/\(TopicLibrary.cloudFolderName)/"
+            let hasLibrary = (0..<query.resultCount).contains { index in
+                let item = query.result(at: index) as? NSMetadataItem
+                return (item?.value(forAttribute: NSMetadataItemPathKey) as? String)?.contains(marker) == true
+            }
+            query.enableUpdates()
+            finishCloudConnect(seed: !hasLibrary)
+        } else {
+            scheduleCloudRefresh()
+        }
+    }
+
+    private func scheduleCloudRefresh() {
+        guard isCloudLibrary else { return }
+        cloudRefreshWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isCloudLibrary else { return }
+            self.refresh()
+            if self.downloadPolls == 0 { self.syncFromICloud() }
+        }
+        cloudRefreshWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    // Pages arrive from iCloud as placeholders: a page isn't on the device until something asks
+    // for it, and until then it can't be read, linked or searched. Ask iOS to download every
+    // page, and refresh while the downloads land.
 
     private var downloadPolls = 0
+
+    /// Pages iCloud still has to bring to this device (0 when the library is up to date).
+    @Published private(set) var pendingDownloads = 0
+
+    /// True while the library is the app's own folder on this device (iCloud is off).
+    var isLocalOnlyLibrary: Bool {
+        rootURL?.standardizedFileURL == TopicLibrary.defaultURL.standardizedFileURL
+    }
 
     func syncFromICloud() {
         guard let root = rootURL else { return }
@@ -179,6 +394,7 @@ final class VaultStore: ObservableObject {
 
     private func afterDownloadRequest(pending: Int, root: URL) {
         guard rootURL == root else { return }
+        if pendingDownloads != pending { pendingDownloads = pending }
         if pending > 0, downloadPolls < 90 {
             downloadPolls += 1
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -225,9 +441,10 @@ final class VaultStore: ObservableObject {
     #endif
 
     /// Opens (creating and seeding when needed) the default library folder.
-    func openDefaultLibrary() {
+    /// `remember: false` opens it for this session only, keeping the saved library for next time.
+    func openDefaultLibrary(remember: Bool = true) {
         TopicLibrary.seedWelcomeIfNew(TopicLibrary.defaultURL)
-        openVault(at: TopicLibrary.defaultURL)
+        openVault(at: TopicLibrary.defaultURL, remember: remember)
     }
 
     /// Add a folder to the top of the recent-vaults list (deduped, capped).
@@ -257,9 +474,20 @@ final class VaultStore: ObservableObject {
             return
         }
         #endif
+        #if os(iOS)
+        // Unless the person chose their own folder in Files, the library is the app's iCloud
+        // library: nothing to pick, and the Mac's topics are already there.
+        if !UserDefaults.standard.bool(forKey: Keys.customFolder) {
+            openCloudLibrary()
+            return
+        }
+        #endif
         // No saved library yet: open (and seed) the default one.
         guard UserDefaults.standard.data(forKey: Keys.bookmark) != nil else {
             openDefaultLibrary()
+            #if os(macOS)
+            offerCloudMoveIfNeeded()
+            #endif
             return
         }
         guard let data = UserDefaults.standard.data(forKey: Keys.bookmark) else { return }
@@ -276,19 +504,31 @@ final class VaultStore: ObservableObject {
                 break
             }
         }
-        guard let url = resolved, FileManager.default.fileExists(atPath: url.path) else {
+        guard let url = resolved else {
             openDefaultLibrary()
             return
         }
-        TopicLibrary.seed(url)
-        if url.startAccessingSecurityScopedResource() {
-            accessing = url
+        // Start access before touching the folder: on iOS a library in iCloud Drive (picked in
+        // Files) is outside the app's sandbox, so even `fileExists` says no until the bookmark's
+        // security scope is active. Checking first made every launch fall back to the
+        // on-device library and forget the person's choice.
+        let scoped = url.startAccessingSecurityScopedResource()
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            // Keep the saved choice: iCloud may just not be ready yet, so try again next launch.
+            openDefaultLibrary(remember: false)
+            return
         }
+        if scoped { accessing = url }
+        TopicLibrary.seed(url)
         rootURL = url
         if stale { saveBookmark(for: url) }
         addRecent(url)
         refresh()
         startWatching(url)
+        #if os(macOS)
+        offerCloudMoveIfNeeded()
+        #endif
     }
 
     func closeVault() {
@@ -364,15 +604,31 @@ final class VaultStore: ObservableObject {
             linkRebuildPending = true
             return
         }
+        // The first index of a library shows the pages already on this device straight away:
+        // tags, sections, search and backlinks shouldn't wait for every page iCloud has evicted.
+        let first = links.pages.isEmpty
         linkTask = Task { [weak self] in
+            if first {
+                let local = await Task.detached(priority: .userInitiated) { LinkIndex.build(root: root, localOnly: true) }.value
+                guard let self else { return }
+                if self.rootURL == root { self.links = local }
+                if !local.isPartial {
+                    self.finishLinkBuild()
+                    return
+                }
+            }
             let index = await Task.detached(priority: .utility) { LinkIndex.build(root: root) }.value
             guard let self else { return }
-            self.linkTask = nil
             if self.rootURL == root { self.links = index }
-            if self.linkRebuildPending, let current = self.rootURL {
-                self.linkRebuildPending = false
-                self.rebuildLinks(root: current)
-            }
+            self.finishLinkBuild()
+        }
+    }
+
+    private func finishLinkBuild() {
+        linkTask = nil
+        if linkRebuildPending, let current = rootURL {
+            linkRebuildPending = false
+            rebuildLinks(root: current)
         }
     }
 

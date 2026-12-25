@@ -1,4 +1,4 @@
-/* Enlarge button for figures in library pages (Wiki LLM). Self-contained and offline.
+/* Enlarge button for figures in library pages (LahLah Wiki). Self-contained and offline.
    Every diagram (Mermaid), image, SVG figure and canvas gets a visible "⤢ Enlarge" button.
    It opens a popup that fills the window, with zoom in / out / fit buttons; scroll or pinch to
    zoom, drag to pan, Esc or ✕ to close. The figure itself is left alone, so links and controls

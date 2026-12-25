@@ -7,20 +7,45 @@ import Foundation
 /// `Resources/LibraryTemplate`.
 enum TopicLibrary {
     /// The Mac keeps the name from before the app was renamed, because existing libraries live
-    /// in that folder. iOS never used it, so new installs there get the app's name.
+    /// in that folder. iOS uses the app's name (see `adoptOldFolder` for the earlier one).
     static var folderName: String {
         #if os(macOS)
         "Tertiary Topics"
         #else
-        "Wiki LLM"
+        "LahLah Wiki"
         #endif
     }
-    static let welcomeTopic = "Welcome to Wiki LLM"
+    static let welcomeTopic = "Welcome to LahLah Wiki"
     static let schemaFile = "CLAUDE.md"
     static let templateFile = "_template.html"
     static let indexFile = "index.html"
     static let logFile = "log.md"
     static let sourcesFolder = "raw"
+
+    #if os(iOS)
+    /// Until 1.5 the app was called Wiki LLM and its on-device library folder too. Renames that
+    /// folder once, so pages written before the update are still there after it. If the rename
+    /// fails, the old folder stays in use: the pages matter more than the name.
+    private static let localFolder: URL = {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return adoptOldFolder("Wiki LLM", as: folderName, in: documents)
+    }()
+    #endif
+
+    /// Moves `old` to `new` inside `parent` when only the old one exists, and returns the folder
+    /// to use. Never merges or overwrites: with both present, the new one wins untouched.
+    static func adoptOldFolder(_ old: String, as new: String, in parent: URL) -> URL {
+        let fm = FileManager.default
+        let oldURL = parent.appendingPathComponent(old, isDirectory: true)
+        let newURL = parent.appendingPathComponent(new, isDirectory: true)
+        guard !fm.fileExists(atPath: newURL.path), fm.fileExists(atPath: oldURL.path) else { return newURL }
+        do {
+            try fm.moveItem(at: oldURL, to: newURL)
+            return newURL
+        } catch {
+            return oldURL
+        }
+    }
 
     /// Where a fresh install keeps its library.
     static var defaultURL: URL {
@@ -29,9 +54,23 @@ enum TopicLibrary {
             .appendingPathComponent("Documents", isDirectory: true)
             .appendingPathComponent(folderName, isDirectory: true)
         #else
-        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(folderName, isDirectory: true)
+        return localFolder
         #endif
+    }
+
+    /// The app's own iCloud container. A library here reaches every device on the same Apple ID
+    /// with no folder to pick: iOS can't open another app's or the Mac's iCloud Drive folders
+    /// without the Files picker, but it can always open its own container.
+    static let cloudContainerID = "iCloud.com.tertiaryinfotech.markdownapp"
+    static let cloudFolderName = "Topics"
+
+    /// The library folder in the app's iCloud container (iCloud Drive › LahLah Wiki › Topics), or
+    /// nil when the device isn't signed in to iCloud. The first call can take a while, so never
+    /// call it on the main thread.
+    static func cloudLibraryURL() -> URL? {
+        FileManager.default.url(forUbiquityContainerIdentifier: cloudContainerID)?
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent(cloudFolderName, isDirectory: true)
     }
 
     /// Wording in generated pages. The agent panel only exists on the Mac.
@@ -318,12 +357,14 @@ extension FileNode {
 }
 
 /// Collapsible groups of topics in the sidebar. A topic's group comes from the tags on its
-/// `index.html`: `certification` (or `exams`) → Certifications, `math` → Math, `physics` → Physics.
+/// `index.html`: `certification` (or `exams`) → Certifications, `math` → Math, `physics` → Physics,
+/// `swda` → SWDA (Singapore SkillsFuture and Workforce Development Agency work: TPQA, ATO, WSQ).
 /// Topics with none of these (`.other`) are listed below the sections without a heading.
 enum TopicSection: String, CaseIterable, Identifiable {
     case certifications = "Certifications"
     case math = "Math"
     case physics = "Physics"
+    case swda = "SWDA"
     case other = "Other"
 
     var id: String { rawValue }
@@ -333,6 +374,7 @@ enum TopicSection: String, CaseIterable, Identifiable {
         case .certifications: return "rosette"
         case .math: return "function"
         case .physics: return "atom"
+        case .swda: return "building.columns"
         case .other: return "tray"
         }
     }
@@ -343,6 +385,7 @@ enum TopicSection: String, CaseIterable, Identifiable {
         if !tags.isDisjoint(with: ["certification", "certifications"]) { return .certifications }
         if !tags.isDisjoint(with: ["math", "mathematics"]) { return .math }
         if tags.contains("physics") { return .physics }
+        if tags.contains("swda") { return .swda }
         if !tags.isDisjoint(with: ["exams", "exam-prep"]) { return .certifications }
         return .other
     }

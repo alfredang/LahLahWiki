@@ -3,7 +3,7 @@ name: rich-visuals
 description: How to render visually in this app — draw insight-building visuals in library pages (diagrams, animations the reader controls, draggable constructions, simulations, charts, concept maps) with the offline libraries in _assets/ (D3, Observable Plot, JSXGraph, Mermaid, Matter.js, KaTeX), and check they render. Use on every new or rewritten page, whenever an idea could be seen rather than read, and when the person asks for visuals, animation or interactivity.
 ---
 
-# Rendering visually, for the Wiki LLM app
+# Rendering visually, for the LahLah Wiki app
 
 Pages here are HTML, so they can show what prose can't: a shape deforming as you drag a
 slider, a chart that animates, a diagram of how ideas flowed. The person learns through

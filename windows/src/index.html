@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src wiki:">
+<title>LahLah Wiki</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <nav id="side" aria-label="Library">
+    <div class="search"><input id="search" type="search" placeholder="Search, or @tag" aria-label="Search the library" spellcheck="false"></div>
+    <div id="chips"></div>
+    <div id="tree" role="tree"></div>
+    <div class="links">
+      <button id="graphButton">Graph</button><button id="feedbackButton">Feedback</button><button id="aboutButton">About</button>
+    </div>
+    <footer><button id="libraryButton" title="Open another library folder"></button><span id="version"></span></footer>
+  </nav>
+  <main id="main">
+    <header>
+      <h1 id="title"></h1>
+      <div id="actions"></div>
+    </header>
+    <div id="tags"></div>
+    <section id="home"></section>
+    <iframe id="page" title="Wiki page" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+    <textarea id="editor" aria-label="Page source" spellcheck="false" hidden></textarea>
+    <div id="related" hidden></div>
+  </main>
+  <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the agent panel"></div>
+  <aside id="agents" aria-label="Agent panel">
+    <div class="tabs" role="tablist"></div>
+    <div id="terms"></div>
+  </aside>
+</div>
+<dialog id="dialog"></dialog>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
