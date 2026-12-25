@@ -40,3 +40,6 @@ dist/
 
 # Source material the project was derived from — not ours to republish.
 **/reference/
+
+# Full-size store screenshots (remade by scripts/ios_screenshots.sh)
+screenshots/store/

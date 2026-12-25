@@ -114,7 +114,7 @@ model, tools, skills and instructions.
 
 ## Screenshots
 
-iPhone and iPad:
+![LahLah Wiki on Windows: topics on the left, a page with a formula in the middle, the agent panel on the right](screenshots/windows.png)
 
 | iPhone — Page | iPhone — Dark | iPad — Page |
 | --- | --- | --- |

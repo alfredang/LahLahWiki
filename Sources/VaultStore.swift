@@ -466,6 +466,14 @@ final class VaultStore: ObservableObject {
         // `-debugLibrary <path>` opens a throwaway library for UI checks, leaving the saved
         // library and the recents list alone.
         if let path = UserDefaults.standard.string(forKey: "debugLibrary") {
+            #if os(iOS)
+            // The page view may read only the app's own files, so work on a copy in there.
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("debugLibrary/" + (path as NSString).lastPathComponent, isDirectory: true)
+            try? FileManager.default.removeItem(at: copy)
+            try? FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: path, isDirectory: true), to: copy)
+            let path = copy.path
+            #endif
             let url = URL(fileURLWithPath: path, isDirectory: true)
             TopicLibrary.seed(url)
             rootURL = url
