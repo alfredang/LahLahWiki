@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// page (rendered like an artifact) or Markdown file on the right.
 struct VaultView: View {
     @EnvironmentObject var store: VaultStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showImporter = false
     @State private var columnVisibility = NavigationSplitViewVisibility.all
 
@@ -26,7 +27,10 @@ struct VaultView: View {
             #endif
         } detail: {
             detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.background.ignoresSafeArea())
         }
+        .background(Theme.background.ignoresSafeArea())
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.folder]) { result in
             if case let .success(url) = result { store.openVault(at: url) }
         }
@@ -69,6 +73,16 @@ struct VaultView: View {
     }
 
     // MARK: - Sidebar
+
+    /// Rows are cards on iPhone. The iPad and Mac sidebars keep their own rows, which show the selection.
+    private var rowFill: Color? {
+        #if os(iOS)
+        sizeClass == .compact ? Theme.card : nil
+        #else
+        nil
+        #endif
+    }
+
     @ViewBuilder
     private var sidebar: some View {
         if store.rootNode == nil {
@@ -88,38 +102,43 @@ struct VaultView: View {
             #endif
         } else {
             List(selection: $store.selectedFileURL) {
-                #if os(iOS)
-                if store.isLocalOnlyLibrary {
-                    Section { ICloudOffNote() }
-                } else if store.pendingDownloads > 0 {
-                    Section {
-                        Label("Downloading \(store.pendingDownloads) from iCloud…", systemImage: "icloud.and.arrow.down")
-                            .font(.callout).foregroundStyle(Theme.mutedInk)
-                    }
-                }
-                #endif
-                if store.isFilteringByTag {
-                    let results = store.tagResults
-                    Section(results.count == 1 ? "1 result" : "\(results.count) results") {
-                        if results.isEmpty {
-                            Text("No pages match.")
+                Group {
+                    #if os(iOS)
+                    if store.isLocalOnlyLibrary {
+                        Section { ICloudOffNote() }
+                    } else if store.pendingDownloads > 0 {
+                        Section {
+                            Label("Downloading \(store.pendingDownloads) from iCloud…", systemImage: "icloud.and.arrow.down")
                                 .font(.callout).foregroundStyle(Theme.mutedInk)
                         }
-                        ForEach(results, id: \.url) { page in
-                            TagResultRow(page: page).tag(store.nodeURL(forPage: page.url))
+                    }
+                    #endif
+                    if store.isFilteringByTag {
+                        let results = store.tagResults
+                        Section(results.count == 1 ? "1 result" : "\(results.count) results") {
+                            if results.isEmpty {
+                                Text("No pages match.")
+                                    .font(.callout).foregroundStyle(Theme.mutedInk)
+                            }
+                            ForEach(results, id: \.url) { page in
+                                TagResultRow(page: page).tag(store.nodeURL(forPage: page.url))
+                            }
+                        }
+                    } else if let children = store.rootNode?.children {
+                        if children.isEmpty {
+                            Text("No topics yet.\nUse + to create a topic.")
+                                .font(.callout).foregroundStyle(Theme.mutedInk)
+                        }
+                        OutlineGroup(children, id: \.id, children: \.children) { node in
+                            nodeLabel(node)
                         }
                     }
-                } else if let children = store.rootNode?.children {
-                    if children.isEmpty {
-                        Text("No topics yet.\nUse + to create a topic.")
-                            .font(.callout).foregroundStyle(Theme.mutedInk)
-                    }
-                    OutlineGroup(children, id: \.id, children: \.children) { node in
-                        nodeLabel(node)
-                    }
                 }
+                .listRowBackground(rowFill)
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
             .safeAreaInset(edge: .top, spacing: 0) { TagFilterBar() }
             .toolbar { sidebarToolbar }
         }
@@ -186,7 +205,7 @@ struct VaultView: View {
                 Label("Open Folder…", systemImage: "folder")
                     .padding(.horizontal, 8)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.borderedProminent).tint(Theme.solid)
 
             Button {
                 store.openDefaultLibrary()

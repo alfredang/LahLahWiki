@@ -374,7 +374,7 @@ struct VoiceNoteBar: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .foregroundStyle(.white)
-                .background(Theme.accent, in: Capsule())
+                .background(Theme.solid, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -25,7 +25,9 @@ struct FeedbackView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("TITLE").font(.caption.weight(.semibold)).foregroundStyle(Theme.mutedInk)
                     TextField("Short summary", text: $title)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .padding(10)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     Text("MESSAGE").font(.caption.weight(.semibold)).foregroundStyle(Theme.mutedInk)
                     ZStack(alignment: .topLeading) {
@@ -48,7 +50,7 @@ struct FeedbackView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(Theme.solid)
                 .disabled(!canSend)
             }
             .padding(22)

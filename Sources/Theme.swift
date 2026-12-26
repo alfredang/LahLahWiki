@@ -1,30 +1,28 @@
 import SwiftUI
 
+/// The LahLah family look: warm paper, dark ink and one ember accent, with white cards.
 /// Single source of truth for the brand palette. Reference these tokens everywhere,
 /// never raw `Color` literals (see the `mobile-ios-design` skill).
 enum Theme {
-    static let primary = Color(hex: 0x7C5CFF)     // violet — Obsidian-flavoured accent
-    static let secondary = Color(hex: 0x4C8DFF)   // blue — links / selected
-    static let highlight = Color(hex: 0xFFB020)   // amber — badges / highlights
+    static let ember = Color(hex: 0xE8743B)        // the brand ember, for marks and tints
+    /// Deep ember in light, soft ember in dark: reads as text, icons and links on both.
+    static let primary = Color(light: 0xB24A18, dark: 0xF2935F)
+    static let secondary = Color(light: 0x6B6961, dark: 0xB3AFA5)
+    static let highlight = Color(light: 0x9A6200, dark: 0xF2B155)   // amber for warnings
 
-    // The app defaults to the light appearance (see `AppAppearance`); the brand violet works
-    // as the accent in both light and dark.
     static let accent = primary
-    static let onAccent = Color.white             // text and icons on an accent fill
+    /// Text and icons on an accent fill: white on deep ember, ink on soft ember.
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x1C1B19)
+    /// Fill for prominent buttons, whose label is white in light and dark.
+    static let solid = Color(hex: 0xB24A18)
 
-    #if os(macOS)
-    static let background = Color(nsColor: .windowBackgroundColor)
-    static let surface = Color(nsColor: .underPageBackgroundColor)
-    static let card = Color(nsColor: .controlBackgroundColor)
-    #else
-    static let background = Color(uiColor: .systemBackground)
-    static let surface = Color(uiColor: .secondarySystemBackground)
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
-    #endif
+    static let background = Color(light: 0xF3F1EB, dark: 0x1C1B19)
+    static let surface = Color(light: 0xE9E6DD, dark: 0x262421)
+    static let card = Color(light: 0xFFFFFF, dark: 0x2D2B28)
 
-    static let ink = Color.primary
-    static let mutedInk = Color.secondary
-    static let hairline = Color.primary.opacity(0.08)
+    static let ink = Color(light: 0x1C1B19, dark: 0xF3F1EB)
+    static let mutedInk = Color(light: 0x6B6961, dark: 0xB3AFA5)
+    static let hairline = Color(light: 0xE4E0D6, dark: 0x45423D)
 }
 
 /// The user's appearance choice (Settings → Appearance). Light is the default.
@@ -82,6 +80,19 @@ extension Color {
         let g = Double((hex >> 8) & 0xFF) / 255
         let b = Double(hex & 0xFF) / 255
         self.init(.sRGB, red: r, green: g, blue: b, opacity: alpha)
+    }
+}
+
+extension Color {
+    /// One colour for light mode and one for dark mode.
+    init(light: UInt32, dark: UInt32) {
+        #if os(macOS)
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            NSColor(Color(hex: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light))
+        })
+        #else
+        self.init(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
+        #endif
     }
 }
 

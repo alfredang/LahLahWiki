@@ -89,7 +89,7 @@
   var engine = M.Engine.create(), render = M.Render.create({ element: host, engine: engine,
       options: { width: w, height: h, wireframes: false, background: "transparent" } });
   var css = getComputedStyle(document.documentElement);
-  var accent = css.getPropertyValue("--accent").trim() || "#6d4aff", muted = css.getPropertyValue("--muted").trim() || "#888";
+  var accent = css.getPropertyValue("--accent").trim() || "#b24a18", muted = css.getPropertyValue("--muted").trim() || "#888";
   M.Composite.add(engine.world, [
     M.Bodies.rectangle(w / 2, h + 10, w, 20, { isStatic: true, render: { fillStyle: muted } }),
     M.Bodies.rectangle(w * 0.35, h * 0.6, w * 0.5, 10, { isStatic: true, angle: 0.25, render: { fillStyle: muted } })

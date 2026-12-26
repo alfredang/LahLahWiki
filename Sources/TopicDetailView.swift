@@ -49,7 +49,7 @@ struct TopicDetailView: View {
             content(isDir: isDir, page: page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Theme.background)
     }
 
     // MARK: Header
@@ -371,7 +371,7 @@ struct FolderOverview: View {
                          text: "Drop PDFs, notes, transcripts or a urls.txt here. They are never edited — the agent reads them and compiles the knowledge into pages.") {
                         Button { addSources() } label: { Label("Add Sources…", systemImage: "plus") }
                         Button { onAgent(.ingest, folder) } label: { Label("Ingest with Agent", systemImage: "sparkles") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderedProminent).tint(Theme.solid)
                     }
                 } else {
                     hint(icon: "doc.richtext",
@@ -379,7 +379,7 @@ struct FolderOverview: View {
                          text: "Each folder's index.html is its overview. Create one, or ask the agent to outline this folder into subtopics and pages.") {
                         Button { createOverview() } label: { Label("Create Overview Page", systemImage: "doc.badge.plus") }
                         Button { onAgent(.outline, folder) } label: { Label("Outline with Agent", systemImage: "sparkles") }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderedProminent).tint(Theme.solid)
                     }
                 }
                 if !children.isEmpty {
@@ -489,7 +489,7 @@ struct LibraryHomeView: View {
                     } description: {
                         Text("Create a topic, then ask the agent to outline it.")
                     } actions: {
-                        Button("New Topic…", action: onNewTopic).buttonStyle(.borderedProminent)
+                        Button("New Topic…", action: onNewTopic).buttonStyle(.borderedProminent).tint(Theme.solid)
                     }
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 14)], spacing: 14) {
@@ -504,7 +504,7 @@ struct LibraryHomeView: View {
             .frame(maxWidth: 960, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Theme.background)
     }
 }
 // MARK: - Breadcrumbs and previous / next

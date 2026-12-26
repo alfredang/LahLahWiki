@@ -149,6 +149,7 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.mutedInk)
                 }
                 .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
 
@@ -194,16 +195,16 @@ private struct ThemeSwatch: View {
             VStack(spacing: 8) {
                 ZStack {
                     switch option {
-                    case .light:  tile(bg: .white, fg: Color(hex: 0x1B1A22))
-                    case .dark:   tile(bg: Color(hex: 0x17161C), fg: Color(hex: 0xECEBF2))
+                    case .light:  tile(bg: Color(hex: 0xF3F1EB), fg: Color(hex: 0x1C1B19))
+                    case .dark:   tile(bg: Color(hex: 0x1C1B19), fg: Color(hex: 0xF3F1EB))
                     case .system:
                         HStack(spacing: 0) {
-                            tile(bg: .white, fg: Color(hex: 0x1B1A22))
-                            tile(bg: Color(hex: 0x17161C), fg: Color(hex: 0xECEBF2))
+                            tile(bg: Color(hex: 0xF3F1EB), fg: Color(hex: 0x1C1B19))
+                            tile(bg: Color(hex: 0x1C1B19), fg: Color(hex: 0xF3F1EB))
                         }
                     }
                 }
-                .frame(width: 112, height: 70)
+                .frame(minWidth: 0, maxWidth: 112).frame(height: 70)   // shrinks to fit an iPhone
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(selected ? Theme.accent : Theme.hairline, lineWidth: selected ? 2.5 : 1))
@@ -220,7 +221,7 @@ private struct ThemeSwatch: View {
         ZStack(alignment: .topLeading) {
             bg
             VStack(alignment: .leading, spacing: 5) {
-                RoundedRectangle(cornerRadius: 2).fill(Theme.primary).frame(width: 30, height: 5)
+                RoundedRectangle(cornerRadius: 2).fill(Theme.ember).frame(width: 30, height: 5)
                 RoundedRectangle(cornerRadius: 2).fill(fg.opacity(0.75)).frame(width: 52, height: 5)
                 RoundedRectangle(cornerRadius: 2).fill(fg.opacity(0.35)).frame(width: 40, height: 5)
             }

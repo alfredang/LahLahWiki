@@ -110,7 +110,11 @@ struct TagFilterBar: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            #if os(iOS)
+            .background(Theme.background)
+            #else
             .background(.bar)
+            #endif
             .overlay(alignment: .bottom) { Divider() }
         }
     }

@@ -7,11 +7,11 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #f6f6f9; --ink: #1d1d24; --muted: #6b6b78; --panel: rgba(255,255,255,.86);
-    --line: rgba(0,0,0,.10); --accent: #7C5CFF; --link: 0x5a5a70;
+    --bg: #f3f1eb; --ink: #1c1b19; --muted: #6b6961; --panel: rgba(255,255,255,.86);
+    --line: rgba(0,0,0,.10); --accent: #E8743B; --link: 0x6b6961;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #101116; --ink: #e9e9ef; --muted: #9a9aa8; --panel: rgba(24,25,32,.86);
+    :root { --bg: #1c1b19; --ink: #f3f1eb; --muted: #b3afa5; --panel: rgba(45,43,40,.90);
             --line: rgba(255,255,255,.10); }
   }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
@@ -83,8 +83,8 @@
 <script>
 (function () {
   // Distinct hues in order, so neighbouring topics (sorted A to Z) never look alike.
-  var PALETTE = ["#7C5CFF", "#4C8DFF", "#30a46c", "#f5a524", "#e5484d", "#d6409f",
-                 "#00a3c4", "#a0611c", "#7d8b00", "#ff7a45", "#5b6b8c", "#c2298a"];
+  var PALETTE = ["#E8743B", "#4C8DFF", "#30a46c", "#d9a400", "#e5484d", "#d6409f",
+                 "#00a3c4", "#a0611c", "#7d8b00", "#7C5CFF", "#5b6b8c", "#c2298a"];
   var all = { nodes: [], links: [] };
   var byId = new Map(), neighbours = new Map(), topics = [], colour = {}, hidden = new Set();
   var hoverNode = null, focusNode = null, showOrphans = false, spinning = false, spinTimer = null;
@@ -137,17 +137,17 @@
   }
   function nodeColour(n) {
     var a = active();
-    if (showOrphans) return n.inDegree === 0 ? "#e5484d" : (dark.matches ? "#3a3a46" : "#cfcfd8");
+    if (showOrphans) return n.inDegree === 0 ? "#e5484d" : (dark.matches ? "#45423d" : "#d3cfc4");
     if (!a || n === a || (neighbours.get(a.id) || new Set()).has(n.id)) return colour[n.topic];
-    return dark.matches ? "#2e2e38" : "#d9d9e1";
+    return dark.matches ? "#38352f" : "#dcd8cd";
   }
   // Links inside a topic take the topic's colour; links across topics are drawn darker and
   // thicker, because those bridges are where ideas connect.
   function linkColour(l) {
-    if (isLit(l)) return "#7C5CFF";
+    if (isLit(l)) return "#E8743B";
     var a = active();
     if (a || showOrphans) return dark.matches ? "rgba(90,90,110,0.35)" : "rgba(170,170,185,0.35)";
-    if (l.cross) return dark.matches ? "#e9e9ef" : "#2b2b38";
+    if (l.cross) return dark.matches ? "#f3f1eb" : "#2d2b28";
     var s = typeof l.source === "object" ? l.source : byId.get(l.source);
     return s ? colour[s.topic] : "#888";
   }
