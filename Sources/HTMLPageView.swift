@@ -279,7 +279,7 @@ extension HTMLPageView: UIViewRepresentable {
 
 #if os(macOS)
 /// The page's web view. A paste while reading a page (not typing in one of its fields) goes to
-/// Claude Code's prompt instead of being lost: that is how voice dictation (LahLah Voice pastes
+/// the AI assistant's message box instead of being lost: that is how voice dictation (LahLah Voice pastes
 /// what you say into the focused app) lets the person talk to the agent about the page on screen.
 final class PageWebView: WKWebView {
     // WKWebView handles `paste:` in Objective-C without exposing it to Swift, so this is a new

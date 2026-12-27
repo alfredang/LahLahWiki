@@ -23,6 +23,16 @@ enum Theme {
     static let ink = Color(light: 0x1C1B19, dark: 0xF3F1EB)
     static let mutedInk = Color(light: 0x6B6961, dark: 0xB3AFA5)
     static let hairline = Color(light: 0xE4E0D6, dark: 0x45423D)
+    /// Outlines of things to press on a card of the same colour.
+    static let hairlineStrong = Color(light: 0xC4BFB3, dark: 0x635F57)
+
+    /// The AI assistant's panel, as in LahLah OPC and LahLah Video.
+    static let panel = Color(light: 0xFFFFFF, dark: 0x232120)
+    /// Text on a solid ember fill, in both themes.
+    static let onEmber = Color(hex: 0x141417)
+    static let ok = Color(light: 0x146339, dark: 0x7FDDAE)
+    static let danger = Color(light: 0x9C1208, dark: 0xFFB8B0)
+    static let dangerSoft = Color(light: 0xFDE6E3, dark: 0x46201D)
 }
 
 /// The user's appearance choice (Settings → Appearance). Light is the default.

@@ -35,7 +35,7 @@ struct AgentDefinition: Identifiable, Equatable {
     private static func lead(root: URL) -> AgentDefinition {
         let schema = root.appendingPathComponent(TopicLibrary.schemaFile)
         var agent = AgentDefinition(url: schema, name: "Lead (main session)")
-        agent.description = "The Claude Code session in the agent panel and the team lead. It talks to you, writes original prose and runs the other agents as an agent team: each one is a teammate you can watch and message from the list under the prompt (↑/↓, Enter), and the teammates message each other."
+        agent.description = "Claude Code in the AI assistant, and the team lead. It talks to you, writes original prose and runs the other agents as an agent team. The chat shows whom it asks; in the terminal view you can also watch and message each teammate from the list under the prompt (↑/↓, Enter)."
         agent.model = "opus 5.5"
         agent.effort = "high"
         agent.tools = ["All available to Claude Code"]

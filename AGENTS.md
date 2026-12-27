@@ -6,8 +6,8 @@ library** opened by the app. `AGENTS.md` is a mirror of this file.
 > The app is a native SwiftUI knowledge-building app (macOS / iPadOS / iOS), with Windows and Android versions of the same library. Knowledge lives
 > in a **Topics library** — a plain folder whose sub-folders are topics, each holding
 > numbered sub-topic folders and **self-contained HTML pages** (like Claude artifacts). On
-> macOS it uses the Planner app's layout: Topics sidebar · page view · **agent panel**
-> (Claude Code in a real terminal) that writes and maintains the pages as an LLM wiki.
+> macOS it uses the Planner app's layout: Topics sidebar · page view · **AI assistant**
+> (Claude Code or Codex) that writes and maintains the pages as an LLM wiki.
 
 ## Mission
 
@@ -141,30 +141,33 @@ partner and strengthen it until it can be built:
 - To create or update content, just **write the files**. The app watches the folder (FSEvents)
   and reloads the page on screen when it changes.
 
-## Agent panel (macOS)
+## AI assistant (macOS)
 
-- **All agents run locally as native Claude Code agents in the terminal, on the user's own Claude
-  login (OAuth, `claude auth login`).** Don't add the Claude Agent SDK or an API key: that was
-  considered and declined. Agents are the Markdown files in the library's `.claude/agents/`.
-- The Claude Code tab exports `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, so the lead runs the
-  agents as an in-process agent team (no tmux needed). Teammates show under the prompt.
-- Tabs: **Claude Code** (`claude --dangerously-skip-permissions --model claude-opus-5-5 --effort
-  high`, resumes with `--continue`),
-  **Codex**, **Terminal** — all started in the library root so `CLAUDE.md` applies.
-- **Voice notes (LahLah Voice pill, same as the Planner app):** `VoiceNote.swift` puts LahLah Voice's white pill (48 pt
-  accent mic, live wave) under the agent's terminal. Click the mic, talk, then Send (or click the mic again); or hold the mic
-  (or the right ⌥ key, a global hotkey that works in any app and needs Accessibility) to talk and release to send; slide left
-  to cancel. The note goes to the agent in front (Codex when its tab is selected, otherwise Claude Code). Audio (16 kHz mono via `AVAudioEngine`) is
-  transcribed on the Mac by WhisperKit (`argmax-oss-swift`, model `large-v3-v20240930_626MB`,
-  stored in
-  `~/Library/Application Support/LahLah Wiki/Whisper`, not iCloud), with a prompt of the
-  open page's title/keywords and library titles (`VaultStore.voiceVocabulary`), then sent via
-  `AgentPanelModel.submit`. Debug: `-debugTranscribe <audio file>` writes `<file>.txt`.
-- **Dictation apps** (e.g. LahLah Voice, Fn to dictate) also work: a paste on a page goes to the
-  prompt (`PageWebView` → `AgentPanelModel.paste`).
-- Sidebar context menus offer Outline / Lint / Ingest on folders (`WikiAction`). Each types a
-  single-line instruction scoped to that folder into Claude Code, waiting until it is ready and
-  never while a startup prompt such as the folder trust check is on screen.
+- **All agents run locally as native CLIs, on the user's own logins** (Claude: OAuth, `claude auth
+  login`). Don't add the Claude Agent SDK or an API key: that was considered and declined. Agents are
+  the Markdown files in the library's `.claude/agents/`.
+- Laid out like the AI assistant in LahLah OPC and LahLah Video: a **Codex | Claude Code** switch, new
+  chat, past chats, terminal and collapse (the collapsed panel is the "AI assistant" rail). Only these
+  two agents: the plain Terminal tab was removed on the user's request. All start in the library root,
+  so `CLAUDE.md` applies.
+- **Chat** (`PanelChat*.swift`) runs one headless process per message (`claude -p --output-format
+  stream-json …`, `codex exec --json …`) and resumes by session id. A turn ends when the **process
+  exits**, not at the first `result`: Claude emits several while teammates work. Access is Full access
+  or Ask only. Chats are kept in `~/Library/Application Support/LahLah Wiki/Chats/<library>/<agent>/`.
+- **Terminal view** is the real CLI in SwiftTerm (`claude --dangerously-skip-permissions --model
+  claude-opus-5-5 --effort high`, resumed with `--continue`). Both views export
+  `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, so the lead runs the agents as an in-process team.
+- **Voice**: the chat's mic asks **LahLah Voice** to dictate (`LahLahVoiceLink.swift`, distributed
+  notifications `com.tertiaryinfotech.lahlahvoice.toggleDictation` / `.state`; LahLah Voice must list
+  this bundle id and only answers while the app is in front). Holding the right ⌥ key in any app
+  (needs Accessibility) records a **voice note** (`VoiceNote.swift`): WhisperKit transcribes it on the
+  Mac (model `large-v3-v20240930_626MB` in `~/Library/Application Support/LahLah Wiki/Whisper`,
+  vocabulary from `VaultStore.voiceVocabulary`) and `AgentPanelModel.submit` sends it to the agent in
+  front. Debug: `-debugTranscribe <audio file>` writes `<file>.txt`.
+- A dictation app's paste on a page goes to the prompt (`PageWebView` → `AgentPanelModel.paste`).
+- Sidebar context menus offer Outline / Lint / Ingest on folders (`WikiAction`), sent to Claude Code
+  as one instruction scoped to that folder.
+- **Windows** has the same header with the two agents, as terminals only.
 
 ## The `mdwiki` CLI (`Tools/mdwiki`)
 
@@ -202,6 +205,8 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
   builds the installer, installs it and drives it on a real Windows machine.
 - **Sandbox is OFF on the Mac** (`com.apple.security.app-sandbox: false`) so embedded terminals can spawn a
   real login shell. The Mac app is therefore **not App Store eligible** and ships as the notarized DMG.
+- Chat parsing test: `xcrun swiftc -parse-as-library Sources/PanelChatStream.swift
+  scripts/test-panel-chat.swift -o /tmp/wiki-panel-chat-tests && /tmp/wiki-panel-chat-tests`.
 - Dependency: **SwiftTerm** pinned to 1.11.2 in `project.yml` (1.13 needs the Metal toolchain).
 
 ## macOS UI architecture (`#if os(macOS)`)
@@ -210,7 +215,7 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
 - `TopicsRootView`: `NavigationSplitView` — sidebar (`TopicTreeRow` tree of topics/subtopics/
   pages, Agents: All Agents + each agent, Library: Agent Schema / Page Template, Support: Settings /
   Feedback / About) and a
-  detail area = `TopicDetailView` + draggable divider (`PanelResizeHandle`) + `AgentPanel`.
+  detail area = `TopicDetailView` + draggable divider (`PanelResizeHandle`) + `AgentPanel` (or its rail).
 - **Maths is LaTeX** (`\( … \)`, `\[ … \]`). `HTMLPageView` typesets it with the library's
   `_assets/katex` after load on any page that doesn't load KaTeX itself (`renderMath`), and adds
   an "⤢ Enlarge" button on every figure (`_assets/zoom/zoom.js`, read from the app bundle) that
@@ -225,17 +230,21 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
 - `WikiLinks.swift`: `LinkIndex` (built off-main on every refresh → `VaultStore.links`; the first
   build lists the pages already on this device, the next one adds those iCloud had evicted) and
   the page script `HTMLPageView` runs after load. It resolves `[[…]]`, styles internal and
-  external links, and shows hover previews. `LinksBar` (in `TopicDetailView`) lists backlinks
+  external links, and shows hover previews. `LinksBar` (in `PageLinks.swift`) lists backlinks
   and outgoing links.
-- `AgentPanel.swift`: `AgentPanelModel` (shared; sessions survive panel hide), `AgentPanel`
-  view, `AgentTerminalSession` / `AgentTerminalView` (SwiftTerm, ported from Planner).
+- `AgentPanel.swift`: `AgentPanelModel` (shared; sessions survive panel hide; routes prompts to the
+  chat or the terminal), `AgentPanel` view, `AgentTerminalSession` / `AgentTerminalView` (SwiftTerm, ported from Planner).
 - `AgentsView.swift`: the sidebar's Agents section and its pages. `AgentDefinition` parses each
   `.claude/agents/*.md` file (frontmatter + instructions) and adds the lead session; the pages show
   every agent's model, tools, skills and instructions.
 - `GraphView.swift`: `LibraryGraphView` turns `LinkIndex` into graph JSON and hosts
   `Resources/Graph/graph.html` in a WKWebView; the page posts `open` messages back.
+- **iPad and iPhone** (`VaultView`): topics grouped by section, a Graph row (full-screen cover), and on
+  a regular-width iPad `LinksBar` + `PageFooterNav` under each page. No AI assistant: iPadOS can't run
+  the CLIs. `testIPadLayout` covers it, both ways up.
 - Debug: launch with `-debugSelect "<path relative to the library>"` to open a page,
-  `-debugPane agents` (or `graph`) to open a pane, `-debugAgent wiki-critic` to open one agent, and
+  `-debugPane agents` (or `graph`) to open a pane, `-debugAgent wiki-critic` to open one agent, `-debugAsk "<message>"` to
+  send a chat message (it runs the real agent), and
   `-debugLibrary "<path>"` to open a throwaway library without touching the saved one.
   `-debugCloudMove <folder>` moves a throwaway folder into the iCloud container with the real
   move code and writes `<folder>.result.txt` (keep the folder outside `~/Documents`).

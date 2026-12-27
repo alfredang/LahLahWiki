@@ -5,8 +5,8 @@
 A wiki you own, for **Mac, Windows, iPhone, iPad and Android**. Knowledge lives in a **Topics
 library**: a plain folder whose sub-folders are topics, each holding numbered subtopics and
 self-contained **HTML pages** that can be visual, animated and interactive, with every formula in
-LaTeX. On the Mac and on Windows, **Claude Code** runs in a built-in terminal and leads a **team of
-nine agents** that write and maintain those pages as an
+LaTeX. On the Mac and on Windows, an **AI assistant** panel runs **Claude Code** or **Codex** on your
+own login. Claude Code leads a **team of nine agents** that write and maintain those pages as an
 [LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): one that captures
 your own intuitions, tests and extends them, and turns them into notes you can explain to others.
 
@@ -38,10 +38,12 @@ anyway**. It installs for your user only and needs no administrator rights.
   as soon as the file changes. Each library ships its own copies of KaTeX, D3, Observable Plot,
   JSXGraph, Mermaid, Matter.js and highlight.js in `_assets/`, for diagrams, animations, draggable
   constructions, simulations and charts. No CDNs.
-- 🎙 **Voice notes to the agent** — WhatsApp-style, in a LahLah Voice–style white pill under the
-  terminal with a live waveform: hold the mic (or the right ⌥ key, from any app), talk, release to
-  send; slide left to cancel, up for hands-free. Whisper turns speech into text on your Mac, tuned
-  to your library's vocabulary, so nothing leaves the machine.
+- 💬 **AI assistant on the Mac** — chat with Claude Code or Codex beside the page. It knows which page
+  you are reading, shows each step it takes, keeps past chats, and opens the real terminal when you
+  want it.
+- 🎙 **Talk to it** — the mic in the chat starts LahLah Voice. Or hold the right ⌥ key from any app,
+  talk, and release to send: Whisper turns speech into text on your Mac, tuned to your library's
+  vocabulary.
 - 🔍 **Enlarge any figure** — every diagram and image has an Enlarge button that opens it in a
   full-window popup with zoom in/out, fit and pan.
 - ∑ **LaTeX everywhere** — formulas are written as LaTeX and typeset by KaTeX; the app renders
@@ -49,7 +51,7 @@ anyway**. It installs for your user only and needs no administrator rights.
 - 🔗 **Obsidian-style links** — relative links and `[[wikilinks]]`, with hover previews, backlinks
   and outgoing links computed by the app.
 - 🕸 **3D graph view** — every page as a node and every link as an edge, coloured by topic, with
-  bridges between topics drawn bold. Hover to light up a page's neighbours, click to fly to it.
+  bridges between topics drawn bold. Hover (or tap) to light up a page's neighbours and fly to it.
 - 🔎 **Search** — plain words search titles, summaries, keywords and folders; `@word` searches tags
   (`@` alone lists them all).
 - 🏷 **Tags and keywords** — stored in each page's own `<meta name="tags">` and
@@ -68,19 +70,20 @@ anyway**. It installs for your user only and needs no administrator rights.
 | Topics, pages, links, backlinks, tags, search | ✓ | ✓ | ✓ | ✓ |
 | LaTeX, diagrams and animations, offline | ✓ | ✓ | ✓ | ✓ |
 | Create, edit, rename and delete | ✓ | ✓ | ✓ (page source: Markdown only) | ✓ |
-| Claude Code, Codex and terminal panel | ✓ | ✓ | | |
-| 3D graph | ✓ | ✓ | | |
-| Voice notes to the agent | ✓ | | | |
+| AI assistant with Claude Code and Codex | ✓ chat and terminal | ✓ terminal | | |
+| 3D graph | ✓ | ✓ | ✓ | |
+| Talk to the assistant | ✓ | | | |
 | Library in iCloud | ✓ | | ✓ | |
 | Import and export as ZIP | | | | ✓ |
 
 A library is the same folder on all of them, so you can copy or sync it between devices however you like.
 
-### 🖥 Mac and Windows: the agent panel and the agent team
+### 🖥 Mac and Windows: the AI assistant and the agent team
 
-The right-hand panel holds the terminals: Claude Code, Codex and a plain shell, each in a real pty
-([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)) started in the library folder, so Claude
-Code follows the library's `CLAUDE.md`. Ask it in plain language, for example *Add a new topic
+The right-hand panel switches between Codex and Claude Code. Both start in the library folder, so
+Claude Code follows the library's `CLAUDE.md`. On the Mac it is a chat, with a button for the agent's
+own terminal ([SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)); on Windows it is the
+terminal. iPhone and iPad can't run these command-line agents. Ask it in plain language, for example *Add a new topic
 "Galois Theory"*, and the new topic appears in the sidebar. Sidebar menus offer one-click Outline,
 Lint and Ingest, which type the instruction into Claude Code.
 
@@ -107,14 +110,17 @@ with a "How to explain it" section, and every question you ask is kept in a comp
 section at the bottom of its page. The Agents section of the sidebar shows every agent's
 model, tools, skills and instructions.
 
-> ⚠️ **On the Mac**, Claude Code starts by itself with `--dangerously-skip-permissions`, in the library
-> folder: it can change files and run commands without asking. Keep your library backed up. **On
+> ⚠️ **On the Mac**, the assistant starts with **Full access**, in the library folder: it can change
+> files and run commands without asking. Choose **Ask only** under the message box to stop it changing
+> anything. Keep your library backed up. **On
 > Windows**, it starts when you press the button, writes pages without asking and still asks before it
 > runs commands.
 
 ## Screenshots
 
-![LahLah Wiki on Windows: topics on the left, a page with a formula in the middle, the agent panel on the right](screenshots/windows.png)
+![LahLah Wiki on a Mac: topics on the left, an interactive page in the middle, the AI assistant on the right](screenshots/mac.png)
+
+![LahLah Wiki on Windows: topics on the left, a page with a formula in the middle, the AI assistant on the right](screenshots/windows.png)
 
 | iPhone — Page | iPhone — Dark | iPad — Page |
 | --- | --- | --- |
@@ -141,9 +147,15 @@ model, tools, skills and instructions.
 Sources/
 ├─ MarkdownVaultApp.swift   # @main App + macOS menu commands
 ├─ RootView.swift           # macOS: TopicsRootView · iOS: TabView
-├─ TopicsRootView.swift     # macOS: sidebar · page · agent panel
-├─ TopicDetailView.swift    # Folder overview, page view (Preview / Split / Source), links bar
-├─ AgentPanel.swift         # Agent tabs and terminal sessions (agent teams enabled)
+├─ TopicsRootView.swift     # macOS: sidebar · page · AI assistant
+├─ TopicDetailView.swift    # Folder overview, page view (Preview / Split / Source)
+├─ PageLinks.swift          # Backlinks, outgoing links, previous and next page
+├─ AgentPanel.swift         # AI assistant: agent switch, rail and terminal sessions
+├─ PanelChat.swift          # Chat with an agent: runs its CLI, keeps past chats
+├─ PanelChatStream.swift    # Reads the CLIs' JSON events
+├─ PanelChatView.swift      # The chat on screen
+├─ LahLahVoiceLink.swift    # The chat's mic: LahLah Voice dictation
+├─ VoiceNote.swift          # Right ⌥ from any app: on-device speech to text
 ├─ AgentsView.swift         # Sidebar Agents section: each agent's model, tools, instructions
 ├─ GraphView.swift          # 3D graph of the library's links
 ├─ HTMLPageView.swift       # WKWebView page rendering
@@ -180,7 +192,7 @@ Tools/mdwiki                # Legacy helper for Markdown wikis, not used by Topi
 ## Getting Started
 
 Requirements: **macOS 14+**, **Xcode 26+** and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-(`brew install xcodegen`). The agent panel also needs the
+(`brew install xcodegen`). The AI assistant also needs the
 [Claude Code](https://claude.com/claude-code) CLI on your `PATH`.
 
 ```bash

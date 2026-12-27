@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import WebKit
 
@@ -62,19 +61,35 @@ struct LibraryGraphView: View {
     }
 }
 
-private struct GraphWebView: NSViewRepresentable {
+private struct GraphWebView: PlatformViewRepresentable {
     let json: String
     let focus: String?
     var onOpen: (URL) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeNSView(context: Context) -> WKWebView {
+    #if os(macOS)
+    func makeNSView(context: Context) -> WKWebView { makeWebView(context) }
+    func updateNSView(_ webView: WKWebView, context: Context) { context.coordinator.update(self) }
+    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) { detach(webView) }
+    #else
+    func makeUIView(context: Context) -> WKWebView { makeWebView(context) }
+    func updateUIView(_ webView: WKWebView, context: Context) { context.coordinator.update(self) }
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) { detach(webView) }
+    #endif
+
+    private func makeWebView(_ context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(context.coordinator, name: "graph")
         let webView = WKWebView(frame: .zero, configuration: config)
+        #if os(macOS)
         webView.setValue(false, forKey: "drawsBackground")
-        if #available(macOS 13.3, *) { webView.isInspectable = true }
+        #else
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = false
+        #endif
+        webView.isInspectable = true
         context.coordinator.webView = webView
         context.coordinator.update(self)
         if let page = Bundle.main.url(forResource: "graph", withExtension: "html", subdirectory: "Graph") {
@@ -83,11 +98,7 @@ private struct GraphWebView: NSViewRepresentable {
         return webView
     }
 
-    func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(self)
-    }
-
-    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+    private static func detach(_ webView: WKWebView) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "graph")
     }
 
@@ -126,4 +137,3 @@ private struct GraphWebView: NSViewRepresentable {
         }
     }
 }
-#endif

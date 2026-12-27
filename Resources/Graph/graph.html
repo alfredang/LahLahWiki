@@ -45,6 +45,15 @@
   #card .open { background: var(--accent); color: #fff; border-color: var(--accent); }
   #hint { left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 12px; color: var(--muted);
           font-size: 12px; white-space: nowrap; }
+  .touch { display: none; }
+  @media (pointer: coarse) { .touch { display: inline; } .mouse { display: none; } button { padding: 7px 13px; } }
+  /* A phone: the page's card goes to the bottom, and the list of topics stays short. */
+  @media (max-width: 600px) {
+    #controls { width: auto; right: 14px; }
+    #legend { max-height: 16vh; }
+    #card { top: auto; bottom: 14px; left: 14px; width: auto; z-index: 2; }
+    #card ul { max-height: 16vh; }
+  }
   .scene-tooltip { font: 12px -apple-system, sans-serif !important; padding: 4px 8px !important;
                    border-radius: 6px !important; background: rgba(20,20,28,.88) !important; }
 </style>
@@ -77,7 +86,7 @@
   </div>
 </div>
 
-<div id="hint" class="panel">Drag to rotate · scroll to zoom · right-drag to pan · click a page to focus</div>
+<div id="hint" class="panel"><span class="mouse">Drag to rotate · scroll to zoom · right-drag to pan · click a page to focus</span><span class="touch">Drag to rotate · pinch to zoom · tap a page to focus</span></div>
 
 <script src="3d-force-graph.min.js"></script>
 <script>
@@ -159,7 +168,8 @@
   function focus(n) {
     if (!n) return;
     focusNode = n; refresh(); showCard(n);
-    var d = 90, r = 1 + d / Math.hypot(n.x || 1, n.y || 1, n.z || 1);
+    // The camera's angle is measured top to bottom, so a tall, narrow screen has to stand further back.
+    var d = 90 * Math.max(1, innerHeight / innerWidth), r = 1 + d / Math.hypot(n.x || 1, n.y || 1, n.z || 1);
     Graph.cameraPosition({ x: (n.x || 1) * r, y: (n.y || 1) * r, z: (n.z || 1) * r }, n, stillMotion ? 0 : 1200);
   }
 
@@ -275,7 +285,12 @@
   dark.addEventListener("change", refresh);
   addEventListener("resize", function () { Graph.width(innerWidth).height(innerHeight); });
   var fitted = false;
-  Graph.onEngineStop(function () { if (!fitted) { fitted = true; Graph.zoomToFit(stillMotion ? 0 : 800, 40); } });
+  Graph.onEngineStop(function () { 
+    if (fitted) return;
+    fitted = true;
+    // A page opened with the graph was focused while the layout still moved: aim again now it is still.
+    if (focusNode) focus(focusNode); else Graph.zoomToFit(stillMotion ? 0 : 800, 40);
+  });
   post({ ready: true });
 })();
 </script>

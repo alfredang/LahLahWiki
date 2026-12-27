@@ -3,13 +3,22 @@ import SwiftUI
 import AppKit
 import SwiftTerm
 
-// The right-hand "agent mode" panel, modelled on the Planner app: a tab per agent CLI running
-// in a real pty (SwiftTerm), started in the library folder so the agent reads the library's
-// CLAUDE.md schema.
+// The right-hand AI assistant, laid out like the ones in LahLah OPC and LahLah Video: a switch
+// between Codex and Claude Code, and a chat with the one in front (`PanelChatView`). A header button
+// shows that agent's own terminal instead (SwiftTerm, a real pty), for slash commands, sign-in and
+// watching the agent team. Both run in the library folder, so the agent reads its CLAUDE.md schema.
 
-/// The agents the panel can run, one tab each.
+/// The agents the panel can run, in the order of the header's switch.
 enum AgentKind: String, CaseIterable, Identifiable {
-    case claude, codex, shell
+    case codex, claude
+
+    static let claudeModel = "claude-opus-5-5"
+
+    /// Shell lines run before Claude Code. It uses the person's own Claude login: an API key in the
+    /// environment (even one set by a login profile) would take priority and bill per token instead.
+    /// The library's agents run as an agent team: each is a teammate the lead can message again, and
+    /// in the terminal the person can too. After the login profile, so it can't be overridden.
+    static let claudeSetup = "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1"
 
     var id: String { rawValue }
 
@@ -17,31 +26,22 @@ enum AgentKind: String, CaseIterable, Identifiable {
         switch self {
         case .claude: return "Claude Code"
         case .codex:  return "Codex"
-        case .shell:  return "Terminal"
         }
     }
 
-    var symbol: String { self == .shell ? "terminal" : "sparkles" }
+    /// The CLI to run.
+    var executable: String { rawValue }
 
-    /// The CLI to exec (nil = the user's login shell).
-    var executable: String? {
-        switch self {
-        case .claude: return "claude"
-        case .codex:  return "codex"
-        case .shell:  return nil
-        }
-    }
-
-    /// Arguments after the executable. Claude runs without per-command permission prompts,
+    /// Arguments after the executable, in the terminal view. Claude runs without per-command permission prompts,
     /// matching the Planner app — the agent only works inside the library folder. It defaults
     /// to Opus 5.5 at high effort; the library's subagents set their own models.
     var arguments: String {
-        self == .claude ? " --dangerously-skip-permissions --model claude-opus-5-5 --effort high" : ""
+        self == .claude ? " --dangerously-skip-permissions --model \(Self.claudeModel) --effort high" : ""
     }
 
     /// Shell test that's true when this folder has an earlier conversation, and the
     /// arguments that resume it.
-    var resume: (test: String, arguments: String)? {
+    var resume: (test: String, arguments: String) {
         switch self {
         case .claude:
             return (#"ls "$HOME/.claude/projects/$(printf %s "$PWD" | sed 's/[^A-Za-z0-9]/-/g')" 2>/dev/null | grep -q '\.jsonl$'"#,
@@ -49,20 +49,30 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .codex:
             return (#"find "$HOME/.codex/sessions" -name 'rollout-*.jsonl' 2>/dev/null | sort -r | head -200 | while read -r f; do head -n1 "$f" | grep -qF "\"cwd\":\"$PWD\"" && echo found && break; done | grep -q found"#,
                     arguments + " resume --last")
-        case .shell:
-            return nil
         }
     }
 
-    var newSessionCommand: String? {
-        switch self {
-        case .claude: return "/clear"
-        case .codex:  return "/new"
-        case .shell:  return nil
-        }
-    }
+    var newSessionCommand: String { self == .claude ? "/clear" : "/new" }
 
-    var historyCommand: String? { self == .shell ? nil : "/resume" }
+    var historyCommand: String { "/resume" }
+
+    /// The environment an agent runs in: the app's own, minus any parent Claude Code / VS Code
+    /// session state (a `claude` started here must be a normal top-level session), with the usual
+    /// CLI homes on PATH, because a Dock launch only gets launchd's minimal PATH.
+    static func environment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment.filter { key, _ in
+            !(key == "CLAUDECODE" || key.hasPrefix("CLAUDE_CODE_") || key.hasPrefix("CLAUDE_AGENT_SDK")
+              || key == "CLAUDE_PID" || key == "CLAUDE_EFFORT"
+              || key.hasPrefix("VSCODE_") || key == "TERM_PROGRAM" || key == "TERM_PROGRAM_VERSION")
+        }
+        let home = env["HOME"] ?? NSHomeDirectory()
+        env["TERM"] = "xterm-256color"
+        env["COLORTERM"] = "truecolor"
+        env["LANG"] = env["LANG"] ?? "en_US.UTF-8"
+        let dirs = ["\(home)/.local/bin", "\(home)/.claude/local", "\(home)/Library/pnpm", "/opt/homebrew/bin", "/usr/local/bin"]
+        env["PATH"] = (dirs + [env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
+        return env
+    }
 }
 
 /// One-click LLM-wiki operations from the sidebar, phrased against the library's CLAUDE.md.
@@ -95,8 +105,9 @@ struct WikiContext {
     }
 }
 
-/// Running agent tabs. Terminals live here, not in the views, so hiding the panel never
-/// restarts an agent. Tabs start on first use; Claude Code starts with the panel.
+/// The agent in front, and how it is shown: as a chat (`PanelChat`) or in its own terminal.
+/// Terminals live here, not in the views, so hiding the panel never restarts an agent. They run
+/// only while the terminal view is on, and start on first use.
 @MainActor
 final class AgentPanelModel: ObservableObject {
     static let shared = AgentPanelModel()
@@ -110,7 +121,11 @@ final class AgentPanelModel: ObservableObject {
     }
 
     @Published private(set) var tabs: [Tab] = AgentKind.allCases.map { Tab(kind: $0) }
-    @Published var selected: AgentKind = .claude
+    @Published private(set) var selected = AgentKind(rawValue: UserDefaults.standard.string(forKey: "agentPanel.agent") ?? "") ?? .claude
+    /// The agents' own terminal interface instead of the chat.
+    @Published private(set) var terminalView = UserDefaults.standard.bool(forKey: "agentPanel.terminalView")
+    /// Bumped to give the chat's message box the keyboard.
+    @Published private(set) var chatFocus = 0
     /// Tabs whose process has been started (only those get a terminal host).
     @Published private(set) var started: Set<AgentKind> = []
     /// The folder every agent runs in — the library root. Agents start once it is known.
@@ -129,12 +144,33 @@ final class AgentPanelModel: ObservableObject {
         guard path != workspace else { return }
         let hadWorkspace = workspace != nil
         workspace = path
+        for kind in AgentKind.allCases { PanelChat.of(kind).workspace = path }
         if hadWorkspace { for kind in started { restart(kind, resume: true) } }
     }
 
-    /// Shows a tab, starting it if needed, and gives its terminal the keyboard.
+    /// Switches both agents between the chat and their terminals. Whichever is left stops: the
+    /// terminals resume their last conversation, and chats stay in the history.
+    func setTerminalView(_ on: Bool) {
+        guard on != terminalView else { return }
+        terminalView = on
+        UserDefaults.standard.set(on, forKey: "agentPanel.terminalView")
+        if on {
+            for kind in AgentKind.allCases where PanelChat.of(kind).running { PanelChat.of(kind).stop() }
+        } else {
+            for kind in started { restart(kind) }
+            started = []
+        }
+        select(selected)
+    }
+
+    /// Brings an agent to the front and gives it the keyboard, starting its terminal if that is showing.
     func select(_ kind: AgentKind) {
         selected = kind
+        UserDefaults.standard.set(kind.rawValue, forKey: "agentPanel.agent")
+        guard terminalView else {
+            chatFocus += 1
+            return
+        }
         started.insert(kind)
         if let session = sessions[kind] {
             // After SwiftUI has un-hidden the terminal.
@@ -172,45 +208,59 @@ final class AgentPanelModel: ObservableObject {
 
     func newSession(_ kind: AgentKind) {
         guard let tab = tab(kind) else { return }
-        if tab.exited || kind.newSessionCommand == nil || sessions[kind] == nil {
+        if tab.exited || sessions[kind] == nil {
             restart(kind, resume: false)
-        } else if let cmd = kind.newSessionCommand {
-            sessions[kind]?.enqueue(cmd)
+        } else {
+            sessions[kind]?.enqueue(kind.newSessionCommand)
         }
     }
 
     func showHistory(_ kind: AgentKind) {
-        guard let tab = tab(kind), let cmd = kind.historyCommand else { return }
+        guard let tab = tab(kind) else { return }
         select(kind)
-        if tab.exited { restart(kind, resume: true) } else { sessions[kind]?.enqueue(cmd) }
+        if tab.exited { restart(kind, resume: true) } else { sessions[kind]?.enqueue(kind.historyCommand) }
     }
 
-    /// Puts text into Claude Code's prompt without submitting it: dictation (e.g. LahLah Voice)
-    /// that lands on a page instead of the terminal. Opens the panel and gives the terminal the
+    /// Puts text into the prompt of the agent in front without submitting it: dictation (e.g. LahLah
+    /// Voice) that lands on a page instead of the panel. Opens the panel and gives the prompt the
     /// keyboard, so a spoken "press enter" or Return submits it.
-    func paste(_ text: String, to kind: AgentKind = .claude) {
+    func paste(_ text: String) {
+        let kind = selected
         UserDefaults.standard.set(true, forKey: "agentPanelVisible")
         select(kind)
+        if !terminalView {
+            let chat = PanelChat.of(kind)
+            chat.draft += chat.draft.isEmpty || chat.draft.last?.isWhitespace == true ? text : " " + text
+            return
+        }
         if tab(kind)?.exited == true { restart(kind, resume: true) }
         guard let tab = tab(kind) else { return }
         let session = session(for: tab)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { session.pasteText(text) }
     }
 
-    /// Sends a voice note's text as a message: pasted after whatever is already typed, then
+    /// Sends a voice note's text to the agent in front: pasted after whatever is already typed, then
     /// submitted, like pressing send in a chat.
-    func submit(_ text: String, to kind: AgentKind = .claude) {
+    func submit(_ text: String) {
+        let kind = selected
         UserDefaults.standard.set(true, forKey: "agentPanelVisible")
         select(kind)
+        if !terminalView {
+            let chat = PanelChat.of(kind)
+            let typed = chat.running ? "" : chat.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !chat.running { chat.draft = "" }
+            return chat.send(typed.isEmpty ? text : typed + " " + text)
+        }
         if tab(kind)?.exited == true { restart(kind, resume: true) }
         guard let tab = tab(kind) else { return }
         let session = session(for: tab)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { session.submitText(text) }
     }
 
-    /// Types an instruction into an agent (starting it if needed) and submits it.
+    /// Sends an instruction to an agent (starting it if needed).
     func send(_ prompt: String, to kind: AgentKind = .claude) {
         select(kind)
+        if !terminalView { return PanelChat.of(kind).send(prompt) }
         if tab(kind)?.exited == true { restart(kind, resume: true) }
         guard let tab = tab(kind) else { return }
         session(for: tab).enqueue(prompt)
@@ -222,7 +272,7 @@ final class AgentPanelModel: ObservableObject {
     }
 }
 
-/// The panel view: tab chips and the terminal.
+/// The panel: the agent switch and buttons on top, then the chat or the terminal.
 struct AgentPanel: View {
     @Binding var isVisible: Bool
 
@@ -232,68 +282,97 @@ struct AgentPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            terminalHeader
-            Divider()
-            ZStack {
-                Color.black
-                ForEach(model.workspace == nil ? [] : model.tabs.filter { model.started.contains($0.kind) }) { tab in
-                    let isSelected = tab.kind == model.selected
-                    AgentTerminalHost(session: model.session(for: tab), kind: tab.kind, isActive: isSelected)
-                        .padding(.leading, 8)
-                        .padding(.trailing, 8 - Self.scrollerInset)
-                        .padding(.vertical, 6)
-                        .id(tab.runID)
-                        .opacity(isSelected ? 1 : 0)
-                        .allowsHitTesting(isSelected)
-                }
-                if model.tab(model.selected)?.exited == true { exitOverlay }
+            header
+            Theme.hairline.frame(height: 1)
+            if model.terminalView {
+                terminals
+                VoiceNoteBar(agentName: model.selected == .codex ? "Codex" : "Claude")
+            } else {
+                PanelChatView(chat: PanelChat.of(model.selected)).id(model.selected)
             }
-            .clipped()
-            VoiceNoteBar(agentName: model.selected == .codex ? "Codex" : "Claude")
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Theme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.hairline))
+        .padding([.vertical, .trailing], 6)
+        .background(Theme.background)
         .onAppear { model.select(model.selected) }
     }
 
-    private var terminalHeader: some View {
-        HStack(spacing: 2) {
-            ForEach(model.tabs) { tab in
-                AgentTabChip(title: tab.kind.title, symbol: tab.kind.symbol,
-                             status: model.started.contains(tab.kind) ? (tab.exited ? .red : .green) : nil,
-                             isSelected: tab.kind == model.selected) {
-                    model.select(tab.kind)
-                }
+    private var terminals: some View {
+        ZStack {
+            SwiftUI.Color.black
+            ForEach(model.workspace == nil ? [] : model.tabs.filter { model.started.contains($0.kind) }) { tab in
+                let isSelected = tab.kind == model.selected
+                AgentTerminalHost(session: model.session(for: tab), kind: tab.kind, isActive: isSelected)
+                    .padding(.leading, 8)
+                    .padding(.trailing, 8 - Self.scrollerInset)
+                    .padding(.vertical, 6)
+                    .id(tab.runID)
+                    .opacity(isSelected ? 1 : 0)
+                    .allowsHitTesting(isSelected)
             }
-            Spacer(minLength: 4)
-            Menu {
-                Button { model.newSession(model.selected) } label: {
-                    Label("New Session", systemImage: "square.and.pencil")
-                }
-                Button { model.showHistory(model.selected) } label: {
-                    Label("History", systemImage: "clock.arrow.circlepath")
-                }
-                .disabled(model.selected.historyCommand == nil)
-                Divider()
-                Button { model.restart(model.selected, resume: false) } label: {
-                    Label("Restart \(model.selected.title)", systemImage: "arrow.clockwise")
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.system(size: 12))
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Session options")
-            Button {
-                withAnimation { isVisible = false }
-            } label: {
-                Image(systemName: "sidebar.trailing").font(.system(size: 11))
-            }
-            .buttonStyle(.borderless)
-            .help("Hide the agent panel (⌥⌘T)")
+            if model.tab(model.selected)?.exited == true { exitOverlay }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .clipped()
+    }
+
+    /// Sparkle, the agent switch, then new chat, history, terminal and collapse.
+    private var header: some View {
+        HStack(spacing: 4) {
+            // A narrow panel gives up the sparkle before any agent's name.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                    agentSwitch()
+                }
+                agentSwitch(compact: true)
+            }
+            Spacer(minLength: 0)
+            if model.terminalView {
+                PanelHeaderButton(symbol: "doc.badge.plus", help: "New session") { model.newSession(model.selected) }
+                PanelHeaderButton(symbol: "clock.arrow.circlepath", help: "Earlier sessions") { model.showHistory(model.selected) }
+            } else {
+                ChatHeaderButtons(chat: PanelChat.of(model.selected))
+            }
+            PanelHeaderButton(symbol: "terminal",
+                              help: model.terminalView ? "Back to the chat view" : "Use the terminal view (slash commands, sign-in, watching the agent team)",
+                              on: model.terminalView) { model.setTerminalView(!model.terminalView) }
+            PanelHeaderButton(symbol: "arrow.right.to.line", help: "Collapse the AI assistant (⌥⌘T)") {
+                withAnimation { isVisible = false }
+            }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 6)
+        .padding(.vertical, 7)
+    }
+
+    /// The segmented control. `compact` fits a narrow panel.
+    private func agentSwitch(compact: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            ForEach(AgentKind.allCases) { kind in
+                let on = kind == model.selected
+                Button { model.select(kind) } label: {
+                    Text(compact && kind == .claude ? "Claude" : kind.title)
+                        .font(.system(size: compact ? 12 : 12.5, weight: .medium))
+                        .foregroundStyle(on ? Theme.ink : Theme.mutedInk)
+                        .fixedSize()
+                        .padding(.horizontal, compact ? 6 : 10)
+                        .padding(.vertical, 5)
+                        .background(on ? Theme.card : SwiftUI.Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(on ? Theme.hairlineStrong : SwiftUI.Color.clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(on ? "\(kind.title) (in front)" : "Switch to \(kind.title)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 9))
     }
 
     private var exitOverlay: some View {
@@ -306,24 +385,81 @@ struct AgentPanel: View {
     }
 }
 
-private struct AgentTabChip: View {
-    var title: String
+private struct PanelHeaderButton: View {
     var symbol: String
-    var status: SwiftUI.Color?
-    var isSelected: Bool
-    var select: () -> Void
+    var help: String
+    var on = false
+    var action: () -> Void
 
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 10))
-            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-            if let status { Circle().fill(status).frame(width: 6, height: 6) }
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .foregroundStyle(on ? Theme.accent : Theme.ink)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
         }
-        .foregroundStyle(isSelected ? Theme.accent : .secondary)
-        .padding(.horizontal, 8).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6).fill(isSelected ? Theme.accent.opacity(0.14) : .clear))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: select)
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
+/// New chat and the earlier ones, for the chat view.
+private struct ChatHeaderButtons: View {
+    @ObservedObject var chat: PanelChat
+
+    var body: some View {
+        PanelHeaderButton(symbol: "doc.badge.plus", help: "New chat") { chat.newChat() }
+            .disabled(chat.thread.messages.isEmpty)
+        Menu {
+            // Read when the menu opens.
+            let earlier = chat.history()
+            if earlier.isEmpty { Text("No earlier chats") }
+            ForEach(earlier) { thread in
+                Button(thread.title) { chat.open(thread) }
+            }
+        } label: {
+            Image(systemName: "clock.arrow.circlepath")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Earlier chats")
+        .accessibilityLabel("Earlier chats")
+    }
+}
+
+/// The collapsed panel: a narrow rail at the window's edge. A click opens the panel again.
+struct AgentPanelRail: View {
+    @Binding var isVisible: Bool
+
+    var body: some View {
+        Button { withAnimation { isVisible = true } } label: {
+            VStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                Text("AI assistant")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.mutedInk)
+                    .fixedSize()
+                    .rotationEffect(.degrees(90))
+                    .frame(width: 18, height: 84)
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.hairline))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding([.vertical, .trailing], 6)
+        .frame(width: 36)
+        .background(Theme.background)
+        .help("Open the AI assistant (⌥⌘T)")
+        .accessibilityLabel("Open the AI assistant")
     }
 }
 
@@ -486,47 +622,21 @@ final class AgentTerminalSession: NSObject, LocalProcessTerminalViewDelegate {
         Self.hideScroller(in: terminal)
         DispatchQueue.main.async { Self.hideScroller(in: terminal) }
 
-        // Inherit the environment minus any parent Claude Code / VS Code session state (a
-        // `claude` started here must be a normal top-level session), and make sure the usual
-        // CLI homes are on PATH — a Dock launch only gets launchd's minimal PATH.
-        var env = ProcessInfo.processInfo.environment.filter { key, _ in
-            !(key == "CLAUDECODE" || key.hasPrefix("CLAUDE_CODE_") || key.hasPrefix("CLAUDE_AGENT_SDK")
-              || key == "CLAUDE_PID" || key == "CLAUDE_EFFORT"
-              || key.hasPrefix("VSCODE_") || key == "TERM_PROGRAM" || key == "TERM_PROGRAM_VERSION")
-        }
-        let home = env["HOME"] ?? NSHomeDirectory()
-        env["TERM"] = "xterm-256color"
-        env["COLORTERM"] = "truecolor"
-        env["LANG"] = env["LANG"] ?? "en_US.UTF-8"
-        let dirs = ["\(home)/.local/bin", "\(home)/.claude/local", "\(home)/Library/pnpm", "/opt/homebrew/bin", "/usr/local/bin"]
-        env["PATH"] = (dirs + [env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
-
         let quoted = "'" + workspace.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        let bootstrap: String
-        if let cli = kind.executable {
-            let resumeLine = resume ? kind.resume.map { "  if \($0.test); then exec \(cli)\($0.arguments); fi\n" } ?? "" : ""
-            // Claude Code runs on the person's own Claude login. An API key in the environment
-            // (even one set by a login profile) would take priority and bill per token instead.
-            // The library's agents run as an agent team: each is a teammate (its own session) the
-            // person can watch and message from the list under the prompt, and the teammates
-            // message each other. Exported after the login profile so it can't be overridden.
-            let useClaudeLogin = kind == .claude
-                ? "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN\nexport CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1\n" : ""
-            bootstrap = """
-            \(useClaudeLogin)cd \(quoted) 2>/dev/null || cd ~
-            if command -v \(cli) >/dev/null 2>&1; then
-            \(resumeLine)  exec \(cli)\(kind.arguments)
-            else
-              echo '\(cli) CLI not found on PATH (e.g. ~/.local/bin/\(cli)).'
-              echo 'Dropping into a plain shell:'
-              exec /bin/zsh -i
-            fi
-            """
-        } else {
-            bootstrap = "cd \(quoted) 2>/dev/null || cd ~\nexec /bin/zsh -i"
-        }
+        let cli = kind.executable
+        let resumeLine = resume ? "  if \(kind.resume.test); then exec \(cli)\(kind.resume.arguments); fi\n" : ""
+        let bootstrap = """
+        \(kind == .claude ? AgentKind.claudeSetup + "\n" : "")cd \(quoted) 2>/dev/null || cd ~
+        if command -v \(cli) >/dev/null 2>&1; then
+        \(resumeLine)  exec \(cli)\(kind.arguments)
+        else
+          echo '\(cli) CLI not found on PATH (e.g. ~/.local/bin/\(cli)).'
+          echo 'Dropping into a plain shell:'
+          exec /bin/zsh -i
+        fi
+        """
         terminal.startProcess(executable: "/bin/zsh", args: ["-l", "-c", bootstrap],
-                              environment: env.map { "\($0.key)=\($0.value)" })
+                              environment: AgentKind.environment().map { "\($0.key)=\($0.value)" })
         watchExit(of: terminal.process.shellPid)
     }
 
@@ -650,22 +760,20 @@ final class AgentTerminalView: LocalProcessTerminalView {
     private var pendingLines: CGFloat = 0
 
     override func paste(_ sender: Any) {
-        let pasteboard = NSPasteboard.general
-        let files = (pasteboard.readObjects(forClasses: [NSURL.self],
-                                            options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
-        if !files.isEmpty {
-            pastePaths(files.map(\.path))
-        } else if pasteboard.string(forType: .string) == nil, let path = Self.savePastedImage(from: pasteboard) {
-            pastePaths([path])
-        } else {
-            super.paste(sender)
-        }
+        guard let paths = Self.pastedPaths(from: .general) else { return super.paste(sender) }
+        guard let terminal else { return }
+        send(txt: terminal.bracketedPasteMode ? "\u{1b}[200~\(paths)\u{1b}[201~" : paths)
     }
 
-    private func pastePaths(_ paths: [String]) {
-        let text = paths.map { $0.replacingOccurrences(of: " ", with: "\\ ") }.joined(separator: " ") + " "
-        guard let terminal else { return }
-        send(txt: terminal.bracketedPasteMode ? "\u{1b}[200~\(text)\u{1b}[201~" : text)
+    /// Copied files, or a copied picture saved to a file, as paths an agent can open. Nil for text.
+    static func pastedPaths(from pasteboard: NSPasteboard) -> String? {
+        var paths = ((pasteboard.readObjects(forClasses: [NSURL.self],
+                                             options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []).map(\.path)
+        if paths.isEmpty, pasteboard.string(forType: .string) == nil, let picture = savePastedImage(from: pasteboard) {
+            paths = [picture]
+        }
+        guard !paths.isEmpty else { return nil }
+        return paths.map { $0.replacingOccurrences(of: " ", with: "\\ ") }.joined(separator: " ") + " "
     }
 
     private static func savePastedImage(from pasteboard: NSPasteboard) -> String? {

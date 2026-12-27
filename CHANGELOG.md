@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8 (11) · 2026-12-27
+
+- iPad: topics are grouped by subject in the sidebar, and links and the next page sit under every page.
+- The 3D graph of your library is now on iPhone and iPad. Tap a page to see what it connects to.
+- iPad keyboard shortcuts for a new page, a new topic and refresh.
+
+### Mac and Windows
+- Mac: the AI assistant is a chat with Claude Code or Codex, laid out like LahLah OPC and LahLah Video, with past chats, a terminal view and LahLah Voice dictation.
+- Windows: the LahLah colours, and the AI assistant with Codex and Claude Code. The plain Terminal tab is gone on both.
+
 ## 1.7 (10) · 2026-12-27
 
 - The LahLah look: warm paper, dark ink and one ember accent, in the app, the graph and new pages.

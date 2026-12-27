@@ -1,4 +1,4 @@
-// The agent panel's terminals: Claude Code, Codex and a plain shell, each in a real pseudo-terminal
+// The AI assistant's terminals: Claude Code and Codex, each in a real pseudo-terminal
 // started in the library folder, so Claude Code follows the library's CLAUDE.md.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -18,7 +18,8 @@ function environment(kind: AgentKind): Record<string, string> {
     if (value === undefined || (kind === "claude" && /^(ANTHROPIC_(API_KEY|AUTH_TOKEN)|CLAUDECODE|CLAUDE_CODE_.*)$/i.test(key))) continue;
     env[key] = value;
   }
-  const extra = [path.join(os.homedir(), ".local", "bin"), ...(windows ? [path.join(env.APPDATA ?? "", "npm")] : ["/opt/homebrew/bin", "/usr/local/bin"])];
+  // LAHLAH_WIKI_AGENTS: a folder of stand-in agents, for the tests.
+  const extra = [...(process.env.LAHLAH_WIKI_AGENTS ? [process.env.LAHLAH_WIKI_AGENTS] : []), path.join(os.homedir(), ".local", "bin"), ...(windows ? [path.join(env.APPDATA ?? "", "npm")] : ["/opt/homebrew/bin", "/usr/local/bin"])];
   const key = Object.keys(env).find((k) => k.toLowerCase() === "path") ?? "PATH";
   env[key] = [...extra, env[key] ?? ""].join(path.delimiter);
   if (kind === "claude") env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
@@ -38,13 +39,13 @@ function hasSession(folder: string) {
 export function startAgent(kind: AgentKind, folder: string, cols: number, rows: number, onData: (d: string) => void, onExit: () => void): string | null {
   running.get(kind)?.kill();
   const env = environment(kind);
-  if (kind !== "shell" && !installed(kind, env)) return kind;
+  if (!installed(kind, env)) return kind;
   // acceptEdits: the agent writes pages without asking, and still asks before running commands.
-  const command = kind === "claude" ? `claude --permission-mode acceptEdits --model opus --effort high${hasSession(folder) ? " --continue" : ""}` : kind === "codex" ? "codex" : "";
+  const command = kind === "claude" ? `claude --permission-mode acceptEdits --model opus --effort high${hasSession(folder) ? " --continue" : ""}` : "codex";
   // cmd finds both claude.exe and npm's claude.cmd, and no PowerShell execution policy applies.
   const [file, args] = windows
-    ? kind === "shell" ? ["powershell.exe", ["-NoLogo"]] : ["cmd.exe", ["/d", "/k", command]]
-    : [process.env.SHELL ?? "/bin/zsh", command ? ["-l", "-c", command] : ["-l"]];
+    ? ["cmd.exe", ["/d", "/k", command]]
+    : [process.env.SHELL ?? "/bin/zsh", ["-l", "-c", command]];
   const term = pty.spawn(file as string, args as string[], { name: "xterm-256color", cols, rows, cwd: folder, env });
   running.set(kind, term);
   term.onData((d) => { if (running.get(kind) === term) onData(d); });

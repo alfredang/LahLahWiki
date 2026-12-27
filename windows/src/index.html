@@ -28,9 +28,13 @@
     <textarea id="editor" aria-label="Page source" spellcheck="false" hidden></textarea>
     <div id="related" hidden></div>
   </main>
-  <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the agent panel"></div>
-  <aside id="agents" aria-label="Agent panel">
-    <div class="tabs" role="tablist"></div>
+  <div id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the AI assistant"></div>
+  <aside id="agents" aria-label="AI assistant">
+    <div class="assistant">
+      <svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8zM19 16l.8 2.2 2.2.8-2.2.8L19 22l-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+      <div class="tabs" role="tablist" aria-label="Agent"></div>
+      <button id="collapse" title="Collapse the AI assistant" aria-label="Collapse the AI assistant">⇥</button>
+    </div>
     <div id="terms"></div>
   </aside>
 </div>

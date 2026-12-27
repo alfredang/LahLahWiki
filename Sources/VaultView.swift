@@ -7,6 +7,9 @@ struct VaultView: View {
     @EnvironmentObject var store: VaultStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showImporter = false
+    @State private var showGraph = false
+    /// Topic sections the person has folded (comma-separated names), kept across launches.
+    @AppStorage("collapsedTopicSections") private var collapsedSections = ""
     @State private var columnVisibility = NavigationSplitViewVisibility.all
 
     // Name-entry dialogs
@@ -31,6 +34,9 @@ struct VaultView: View {
                 .background(Theme.background.ignoresSafeArea())
         }
         .background(Theme.background.ignoresSafeArea())
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showGraph) { graph }
+        #endif
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.folder]) { result in
             if case let .success(url) = result { store.openVault(at: url) }
         }
@@ -42,6 +48,8 @@ struct VaultView: View {
             if let path = UserDefaults.standard.string(forKey: "debugOpenLibrary") {
                 store.openVault(at: URL(fileURLWithPath: path, isDirectory: true))
             }
+            // `-debugPane graph` opens the graph.
+            if UserDefaults.standard.string(forKey: "debugPane") == "graph" { showGraph = true }
             // `-debugSelect <path relative to the library>` opens a page (screenshots, UI checks).
             if let rel = UserDefaults.standard.string(forKey: "debugSelect"), let root = store.rootURL {
                 store.select(root.appendingPathComponent(rel))
@@ -73,6 +81,9 @@ struct VaultView: View {
     }
 
     // MARK: - Sidebar
+
+    /// iPad: the page keeps its links and next page under it, as on the Mac.
+    private var hasRoom: Bool { sizeClass == .regular }
 
     /// Rows are cards on iPhone. The iPad and Mac sidebars keep their own rows, which show the selection.
     private var rowFill: Color? {
@@ -129,9 +140,7 @@ struct VaultView: View {
                             Text("No topics yet.\nUse + to create a topic.")
                                 .font(.callout).foregroundStyle(Theme.mutedInk)
                         }
-                        OutlineGroup(children, id: \.id, children: \.children) { node in
-                            nodeLabel(node)
-                        }
+                        topicSections
                     }
                 }
                 .listRowBackground(rowFill)
@@ -143,6 +152,60 @@ struct VaultView: View {
             .toolbar { sidebarToolbar }
         }
     }
+
+    /// Topics grouped as on the Mac, by the tags on their overview pages. Topics without a section
+    /// tag come last, with no heading.
+    @ViewBuilder
+    private var topicSections: some View {
+        ForEach(TopicSection.allCases.filter { $0 != .other }) { section in
+            let topics = store.topics(in: section)
+            if !topics.isEmpty {
+                Section(isExpanded: expansion(of: section)) {
+                    outline(topics)
+                } header: {
+                    Label(section.rawValue, systemImage: section.symbol)
+                }
+            }
+        }
+        Section { outline(store.topics(in: .other)) }
+        Section {
+            Button { showGraph = true } label: {
+                Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
+            }
+            .foregroundStyle(Theme.accent)
+            .accessibilityHint("A 3D map of how your pages link to each other")
+        }
+    }
+
+    private func outline(_ topics: [FileNode]) -> some View {
+        OutlineGroup(topics, id: \.id, children: \.children) { nodeLabel($0) }
+    }
+
+    private func expansion(of section: TopicSection) -> Binding<Bool> {
+        Binding(get: { !collapsedSections.split(separator: ",").contains(Substring(section.rawValue)) },
+                set: { open in
+                    var closed = Set(collapsedSections.split(separator: ",").map(String.init))
+                    if open { closed.remove(section.rawValue) } else { closed.insert(section.rawValue) }
+                    collapsedSections = closed.sorted().joined(separator: ",")
+                })
+    }
+
+    #if os(iOS)
+    private var graph: some View {
+        NavigationStack {
+            LibraryGraphView { page in
+                store.select(page)
+                showGraph = false
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .background(Theme.background)
+            .navigationTitle("Graph")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showGraph = false } } }
+        }
+        .tint(Theme.accent)
+    }
+    #endif
 
     @ViewBuilder
     private func nodeLabel(_ node: FileNode) -> some View {
@@ -174,13 +237,16 @@ struct VaultView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Button { store.selectedFileURL = nil; startNewFolder() } label: { Label("New Topic", systemImage: "books.vertical") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                 if topicFolder != nil {
                     Button { startNewFolder() } label: { Label("New Subtopic", systemImage: "folder.badge.plus") }
                     Button { startNewFile() } label: { Label("New Page", systemImage: "doc.badge.plus") }
+                        .keyboardShortcut("n")
                 }
                 Divider()
                 Button { showImporter = true } label: { Label("Open Library Folder…", systemImage: "folder") }
                 Button { store.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    .keyboardShortcut("r")
             } label: {
                 Image(systemName: "plus")
             }
@@ -237,7 +303,11 @@ struct VaultView: View {
                                  revision: store.modificationDate(url),
                                  linkScript: store.links.script(for: url),
                                  onOpenLocal: { store.select($0) })
-                        .ignoresSafeArea(edges: .bottom)
+                        .ignoresSafeArea(edges: hasRoom ? [] : .bottom)
+                    if hasRoom {
+                        LinksBar(page: url)
+                        PageFooterNav(url: selected).background(Theme.card, ignoresSafeAreaEdges: .bottom)
+                    }
                 }
                     .navigationTitle(store.sidebarLabel(for: node))
                     #if os(iOS)

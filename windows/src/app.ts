@@ -1,4 +1,4 @@
-// The window: topics on the left, the page in the middle, the agent panel on the right.
+// The window: topics on the left, the page in the middle, the AI assistant on the right.
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -213,12 +213,12 @@ function renderHeader() {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           menu(r.left, r.bottom + 4, [["New topic", newTopic], ...(showing === "page" && folder ? ([["New subtopic here", () => newSubtopic(folder)], ["New page here", () => newPage(folder)]] as [string, () => void][]) : [])]);
         }, { "aria-haspopup": "menu" }),
-        button("Agent panel", () => togglePanel(), { "aria-pressed": !document.body.classList.contains("no-agents") }),
+        button("AI assistant", () => togglePanel(), { "aria-pressed": !document.body.classList.contains("no-agents") }),
       ]).filter((b): b is HTMLButtonElement => b !== null));
 }
 function renderHome() {
   $("home").replaceChildren(
-    h("p", { class: "lede" }, "Each topic is a folder of linked HTML pages. Write them yourself, or ask Claude Code in the agent panel."),
+    h("p", { class: "lede" }, "Each topic is a folder of linked HTML pages. Write them yourself, or ask Claude Code in the AI assistant."),
     h("div", { class: "grid" }, ...lib.tree.map((t) => {
       const page = lib.pages[`${t.path}/${INDEX}`];
       return h("button", { class: "card", onclick: () => open(t.path) }, h("strong", {}, t.name), h("span", {}, page?.summary ?? ""), h("small", {}, t.pages === 1 ? "1 page" : `${t.pages} pages`));
@@ -292,12 +292,11 @@ $("libraryButton").onclick = async () => {
   if (await attempt(() => wiki.openLibrary())) { history = []; expanded.clear(); terms.forEach((t) => t.stopped()); await go("home"); }
 };
 
-// MARK: agent panel
+// MARK: AI assistant
 
 const AGENTS: Record<AgentKind, { title: string; start: string; note: string; url: string }> = {
   claude: { title: "Claude Code", start: "Start Claude Code", note: "Claude Code runs in your library folder, on your own Claude login. It can write pages without asking, and asks before it runs commands.", url: "https://code.claude.com/docs/en/setup" },
   codex: { title: "Codex", start: "Start Codex", note: "Codex runs in your library folder, on your own OpenAI login.", url: "https://developers.openai.com/codex/cli" },
-  shell: { title: "Terminal", start: "Open a terminal", note: "PowerShell, in your library folder.", url: "" },
 };
 class AgentTab {
   readonly tab: HTMLButtonElement;
@@ -316,11 +315,11 @@ class AgentTab {
     this.tab.classList.remove("on");
     const a = AGENTS[this.kind];
     this.view.replaceChildren(h("div", { class: "start" }, h("p", {}, text ?? a.note), h("button", { class: "primary", onclick: () => this.start() }, a.start),
-      text && a.url ? external("How to install it", a.url) : null));
+      text ? external("How to install it", a.url) : null));
   }
   async start() {
     this.fit = new FitAddon();
-    const term = new Terminal({ fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace', fontSize: 13, cursorBlink: true, scrollback: 8000, theme: { background: "#16161b", foreground: "#e6e6ec" } });
+    const term = new Terminal({ fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace', fontSize: 13, cursorBlink: true, scrollback: 8000, theme: { background: "#1c1b19", foreground: "#f3f1eb", cursor: "#f2935f" } });
     this.term = term;
     term.loadAddon(this.fit);
     const box = h("div", { class: "xterm-box" });
@@ -343,7 +342,7 @@ class AgentTab {
   write(data: string) { this.term?.write(data); }
   resize() { if (this.term && !this.view.hidden && this.view.offsetWidth > 0) this.fit.fit(); }
 }
-const terms = new Map<AgentKind, AgentTab>((["claude", "codex", "shell"] as const).map((k) => [k, new AgentTab(k)]));
+const terms = new Map<AgentKind, AgentTab>((["codex", "claude"] as const).map((k) => [k, new AgentTab(k)]));
 function selectAgent(kind: AgentKind) {
   for (const t of terms.values()) { t.view.hidden = t.kind !== kind; t.tab.setAttribute("aria-selected", String(t.kind === kind)); }
   terms.get(kind)!.resize();
@@ -359,6 +358,7 @@ function togglePanel(hide = !document.body.classList.contains("no-agents")) {
   remember("agents", hide ? "hidden" : "shown");
   renderHeader();
 }
+$("collapse").onclick = () => togglePanel(true);
 $("divider").onpointerdown = (e) => {
   const d = $("divider");
   d.setPointerCapture(e.pointerId);

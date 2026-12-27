@@ -33,7 +33,7 @@ struct MarkdownVaultApp: App {
                     .keyboardShortcut("o", modifiers: [.command])
             }
             CommandGroup(after: .sidebar) {
-                Button("Toggle Agent Panel") { post(.toggleAgentPanel) }
+                Button("Toggle AI Assistant") { post(.toggleAgentPanel) }
                     .keyboardShortcut("t", modifiers: [.command, .option])
                 Picker("Appearance", selection: $appearanceRaw) {
                     ForEach(AppAppearance.allCases) { a in

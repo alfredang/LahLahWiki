@@ -78,7 +78,44 @@ final class WikiUITests: XCTestCase {
         let search = app.textFields.firstMatch
         search.tap()
         search.typeText("eigen")
+        XCTAssertEqual(search.value as? String, "eigen", "the search field keeps every letter")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'results'")).firstMatch.waitForExistence(timeout: 30))
         try shot(4)
+    }
+
+    /// iPad: sections in the sidebar, links and next page under the page, the graph, and both ways up.
+    func testIPadLayout() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let library = environment["DEMO_LIBRARY"] else { throw XCTSkip("Run by scripts/ios_screenshots.sh") }
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad only")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        func shot(_ name: String) throws {
+            guard let output = environment["LAYOUT_SHOTS"] else { return }
+            Thread.sleep(forTimeInterval: 3)
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(output)-\(name).png"))
+        }
+        app.launchArguments = ["-debugLibrary", library, "-appearance.theme", "light"]
+        app.launch()
+        tapRow("Linear Algebra")
+        XCTAssertTrue(app.staticTexts["Physics"].firstMatch.waitForExistence(timeout: 60), "Physics section")
+        XCTAssertTrue(page("Maps that respect addition").waitForExistence(timeout: 60))
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next'")).firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 30) && next.isHittable, "next page")
+            try shot(orientation == .portrait ? "portrait" : "landscape")
+        }
+        let links = app.buttons.matching(NSPredicate(format: "label CONTAINS 'outgoing'")).firstMatch
+        links.tap()
+        XCTAssertTrue(app.staticTexts["LINKS FROM THIS PAGE"].waitForExistence(timeout: 30))
+        try shot("links")
+        links.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Next'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Previous'")).firstMatch.waitForExistence(timeout: 30))
+        app.buttons["Graph"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts["Library graph"].waitForExistence(timeout: 60))
+        try shot("graph")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Graph"].firstMatch.waitForExistence(timeout: 30))
     }
 }

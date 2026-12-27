@@ -8,7 +8,8 @@ import WhisperKit
 /// (or click the mic again); or hold the mic (or the right ⌥ key), talk and release to send; slide
 /// left to cancel. Speech becomes text on this Mac with Whisper
 /// (WhisperKit, large-v3 turbo), biased toward the library's own vocabulary, and goes straight to
-/// the prompt of the agent in front (Claude Code, or Codex when its tab is selected).
+/// the prompt of the agent in front (Claude Code or Codex). In the chat the mic belongs to LahLah
+/// Voice when that is installed (`LahLahVoiceLink`); this is what right ⌥ and the terminal view use.
 @MainActor
 final class VoiceNote: ObservableObject {
     static let shared = VoiceNote()
@@ -159,8 +160,7 @@ final class VoiceNote: ObservableObject {
                 if text.isEmpty {
                     notice("I didn't catch any words.")
                 } else {
-                    let panel = AgentPanelModel.shared
-                    panel.submit(text, to: panel.selected == .codex ? .codex : .claude)
+                    AgentPanelModel.shared.submit(text)
                     phase = .idle
                 }
             } catch {

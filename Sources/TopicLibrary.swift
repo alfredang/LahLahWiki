@@ -73,12 +73,12 @@ enum TopicLibrary {
             .appendingPathComponent(cloudFolderName, isDirectory: true)
     }
 
-    /// Wording in generated pages. The agent panel only exists on the Mac.
+    /// Wording in generated pages. The AI assistant only exists on the Mac.
     private enum Hints {
         #if os(macOS)
-        static let pageFooter = "Ask the agent panel to write or update this page."
-        static let newTopic = "Ask the agent panel to outline this topic — it will create the numbered subtopic folders and pages and keep this map current."
-        static let stub = "This page is a stub. Ask the agent panel to write it."
+        static let pageFooter = "Ask the AI assistant to write or update this page."
+        static let newTopic = "Ask the AI assistant to outline this topic — it will create the numbered subtopic folders and pages and keep this map current."
+        static let stub = "This page is a stub. Ask the AI assistant to write it."
         #else
         static let pageFooter = "Replace this file with your own page."
         static let newTopic = "Add subtopics and pages with the + button. Each subtopic is a numbered folder of pages."

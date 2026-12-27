@@ -190,8 +190,8 @@ export function pageHtml(template: string, folders: string[], title: string, hom
     .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escapeHtml(lede)}">`);
   const body = home
-    ? `  <h2>${topic ? "Subtopics" : "Pages"}</h2>\n  <div class="callout tip"><strong>Empty so far</strong>Ask the agent panel to outline this, or add pages with the + button.</div>`
-    : `  <div class="callout warn"><strong>Draft</strong>This page is a stub. Ask the agent panel to write it, or choose Edit.</div>\n\n  <h2>Key ideas</h2>\n  <ul><li>…</li></ul>`;
+    ? `  <h2>${topic ? "Subtopics" : "Pages"}</h2>\n  <div class="callout tip"><strong>Empty so far</strong>Ask the AI assistant to outline this, or add pages with the + button.</div>`
+    : `  <div class="callout warn"><strong>Draft</strong>This page is a stub. Ask the AI assistant to write it, or choose Edit.</div>\n\n  <h2>Key ideas</h2>\n  <ul><li>…</li></ul>`;
   return `${head}\n<body>\n<main>\n  <nav class="crumbs">${[...crumbs, `<span>${escapeHtml(title)}</span>`].join("<span>›</span>")}</nav>\n
   <div class="eyebrow">${escapeHtml(eyebrow)}</div>\n  <h1>${escapeHtml(title)}</h1>\n  <p class="lede">${escapeHtml(lede)}</p>\n\n${body}\n
   <footer>Created ${date}</footer>\n</main>\n</body>\n</html>\n`;

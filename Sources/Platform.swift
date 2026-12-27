@@ -3,9 +3,11 @@ import SwiftUI
 #if canImport(UIKit)
 import UIKit
 typealias PlatformImage = UIImage
+typealias PlatformViewRepresentable = UIViewRepresentable
 #elseif canImport(AppKit)
 import AppKit
 typealias PlatformImage = NSImage
+typealias PlatformViewRepresentable = NSViewRepresentable
 #endif
 
 extension Image {

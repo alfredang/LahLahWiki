@@ -1,6 +1,6 @@
 import type { Library } from "./wiki";
 
-export type AgentKind = "claude" | "codex" | "shell";
+export type AgentKind = "claude" | "codex";
 export type Appearance = "light" | "dark" | "system";
 export interface State { library: Library; version: string; appearance: Appearance }
 /** Everything the window can ask the main process to do. */

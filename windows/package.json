@@ -1,7 +1,7 @@
 {
   "name": "lahlah-wiki",
   "productName": "LahLah Wiki",
-  "version": "1.6.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "LahLah Wiki for Windows: a wiki of linked HTML pages in a folder you own, with Claude Code beside it to research, write and maintain them.",

@@ -60,7 +60,7 @@ private enum NamePrompt: Identifiable {
 }
 
 /// Desktop root, laid out like the Planner app: the Topics sidebar on the left, the selected
-/// topic / page in the middle, and the Claude Code agent panel on the right.
+/// topic / page in the middle, and the AI assistant (Claude Code or Codex) on the right.
 struct TopicsRootView: View {
     @EnvironmentObject var store: VaultStore
     @ObservedObject private var agents = AgentPanelModel.shared
@@ -146,6 +146,8 @@ struct TopicsRootView: View {
                     try? outcome.write(toFile: path + ".result.txt", atomically: true, encoding: .utf8)
                 }
             }
+            // `-debugAsk "<message>"` sends a message to the agent in front.
+            if let message = UserDefaults.standard.string(forKey: "debugAsk") { agents.submit(message) }
             // `-debugPane agents` opens a pane outside the topics tree.
             if let name = UserDefaults.standard.string(forKey: "debugPane") {
                 pane = SupportPane(rawValue: name)
@@ -439,6 +441,8 @@ struct TopicsRootView: View {
                         .frame(width: width)
                         .transition(.move(edge: .trailing))
                 }
+                // Collapsed: a narrow rail stays at the edge, and a click opens the panel again.
+                if !agentVisible { AgentPanelRail(isVisible: $agentVisible) }
             }
             .overlay {
                 if agentVisible && compact {
@@ -479,7 +483,7 @@ struct TopicsRootView: View {
                 },
                 onEnded: { dragStartWidth = nil }))
         .animation(.easeInOut(duration: 0.12), value: active)
-        .accessibilityLabel("Resize agent panel")
+        .accessibilityLabel("Resize the AI assistant")
     }
 
     @ToolbarContentBuilder
@@ -500,7 +504,7 @@ struct TopicsRootView: View {
             Button { withAnimation { agentVisible.toggle() } } label: {
                 Image(systemName: "sparkles.rectangle.stack")
             }
-            .help(agentVisible ? "Hide the agent panel (⌥⌘T)" : "Show the agent panel (⌥⌘T)")
+            .help(agentVisible ? "Collapse the AI assistant (⌥⌘T)" : "Open the AI assistant (⌥⌘T)")
         }
     }
 

@@ -12,12 +12,17 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lahlah-wiki-"));
 const library = path.join(tmp, "Library"), shots = process.env.SHOTS ?? path.join(root, "shots");
 fs.mkdirSync(shots, { recursive: true });
 fs.mkdirSync(library);
+// Stands in for Claude Code: writes the first line it is given to a file in the folder it runs in.
+const agents = path.join(tmp, "agents");
+fs.mkdirSync(agents);
+fs.writeFileSync(path.join(agents, "claude.cmd"), "@echo off\r\necho Ready\r\nset /p line=\r\n>agent.txt echo %line%\r\n");
+fs.writeFileSync(path.join(agents, "claude"), '#!/bin/sh\necho Ready\nread -r line\necho "$line" > agent.txt\n', { mode: 0o755 });
 
 const exe = process.argv[2];
 const { default: electronPath } = exe ? { default: exe } : await import("electron");
 const app = await _electron.launch({
   executablePath: electronPath, args: exe ? [] : [root], timeout: 90_000,
-  env: { ...process.env, LAHLAH_WIKI_USER_DATA: path.join(tmp, "data"), LAHLAH_WIKI_LIBRARY: library },
+  env: { ...process.env, LAHLAH_WIKI_USER_DATA: path.join(tmp, "data"), LAHLAH_WIKI_LIBRARY: library, LAHLAH_WIKI_AGENTS: agents, ZDOTDIR: tmp },
 });
 const win = await app.firstWindow();
 win.setDefaultTimeout(30_000);
@@ -130,15 +135,19 @@ try {
       await page.locator("h1", { hasText: "Hostile" }).waitFor();
     }
   });
-  await step("runs a real terminal in the library", async () => {
-    await win.getByRole("tab", { name: "Terminal" }).click();
-    await win.getByRole("button", { name: "Open a terminal" }).click();
+  await step("runs Claude Code in a real terminal in the library", async () => {
+    assert.deepEqual(await win.getByRole("tab").allTextContents(), ["Codex", "Claude Code"]);
+    await win.getByRole("button", { name: "Start Claude Code" }).click();
     await win.locator(".xterm-helper-textarea").waitFor({ state: "attached" });
     await win.waitForTimeout(3000);
-    await win.locator(".xterm-helper-textarea").pressSequentially("echo made > terminal.txt");
+    await win.locator(".xterm-helper-textarea").pressSequentially("made");
     await win.keyboard.press("Enter");
-    await until("the terminal writes a file in the library", () => fs.existsSync(path.join(library, "terminal.txt")));
-    await shot("5-terminal");
+    await until("the agent writes a file in the library", () => fs.existsSync(path.join(library, "agent.txt")) && fs.readFileSync(path.join(library, "agent.txt"), "utf8").trim() === "made");
+    await shot("5-assistant");
+    await win.getByRole("button", { name: "Collapse the AI assistant" }).click();
+    assert.equal(await win.locator("#agents").isVisible(), false);
+    await win.getByRole("button", { name: "AI assistant", exact: true }).click();
+    await win.locator("#agents").waitFor();
   });
   await step("has Privacy and Terms", async () => {
     await win.getByRole("button", { name: "About" }).click();
