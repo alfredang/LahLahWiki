@@ -41,6 +41,10 @@ xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault -configuration
   -destination 'generic/platform=macOS' -derivedDataPath build/ddr -skipMacroValidation \
   CODE_SIGNING_ALLOWED=NO build > build/mac.log 2>&1 || { grep -E 'error:' build/mac.log; exit 1; }
 
+# The app must look for Sparkle where it is, or it stops at launch (dyld: Library not loaded).
+otool -l "$APP/Contents/MacOS/LahLah Wiki" | grep '@executable_path/../Frameworks' >/dev/null \
+  || { echo "The app would not find Sparkle: check LD_RUNPATH_SEARCH_PATHS in project.yml"; exit 1; }
+
 # The iCloud entitlement needs the Developer ID profile inside the app; without it macOS kills
 # the app at launch.
 ENT=build/devid.entitlements

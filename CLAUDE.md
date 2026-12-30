@@ -194,6 +194,9 @@ Legacy helper for Markdown wikis (pre-HTML). Not used by the Topics library.
     `dist/LahLah-Wiki-mac.dmg`; `scripts/package_mac.sh install` puts that same app in
     `/Applications`. Always install that one: another signature makes macOS ask again for the
     microphone and Accessibility.
+  - Updates: the Mac and Windows apps update themselves from the latest GitHub release, so every release carries
+    four files together (DMG, `appcast.xml`, EXE, `latest.yml`): README › Release. The Mac app has its own version and
+    build (`[sdk=macosx*]` lines in `project.yml`) and needs `@executable_path/../Frameworks` in its library path.
   - iOS: `scripts/archive_ios.sh [device]` writes the App Store `.ipa` and, with `device`, the same
     code signed for a registered iPhone or iPad.
 - **Windows** (`windows/`, Electron and TypeScript) and **Android** (its own repo,

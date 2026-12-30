@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 (12) · 2026-12-31 · Mac and Windows
+
+- LahLah Wiki keeps itself up to date: a new version is put in place when you quit, or straight away with **Restart to update**.
+- The version is shown in the window.
+- Install this version once by hand. From here on, updates arrive by themselves.
+
 ## 1.8 (11) · 2026-12-27
 
 - iPad: topics are grouped by subject in the sidebar, and links and the next page sit under every page.

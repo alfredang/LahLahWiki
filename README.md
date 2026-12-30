@@ -26,6 +26,10 @@ Until version 1.5 this app was called Wiki LLM.
 | **iPhone and iPad** | [**App Store**](https://apps.apple.com/app/id6782659815) | iOS and iPadOS 17 or later. |
 | **Android** | [**lahlahwikiapp_android**](https://github.com/alfredang/lahlahwikiapp_android) | Android 8 or later. Not on Google Play yet. |
 
+**Updates:** From version 1.9.0, the Mac and Windows apps update themselves. A new version is put in place when you quit, or
+straight away with **Restart to update**. Your version is shown in the window. Older versions do not have this, so
+install the newest one once by hand.
+
 **Windows SmartScreen** may say "Windows protected your PC", because the installer carries no
 publisher certificate. If you downloaded it from this repository, choose **More info**, then **Run
 anyway**. It installs for your user only and needs no administrator rights.
@@ -234,6 +238,22 @@ npm start           # build and open the app
 npm run e2e         # drive the built app: links, maths, editing, live reload, graph, sandbox, terminal
 npm run dist:win    # release/LahLah-Wiki-windows.exe (run on Windows)
 ```
+
+### Release
+
+```bash
+scripts/package_mac.sh                         # dist/LahLah-Wiki-mac.dmg and dist/appcast.xml
+gh run download <run id> -R alfredang/lahlahwikiapp -n LahLah-Wiki-windows -D dist/windows   # from the green "Windows app" run of this commit
+gh release create vX.Y.Z dist/LahLah-Wiki-mac.dmg dist/appcast.xml dist/windows/LahLah-Wiki-windows.exe dist/windows/latest.yml --latest --title "…" --notes "…"
+```
+
+Installed apps read `appcast.xml` (Mac, [Sparkle](https://sparkle-project.org)) and `latest.yml` (Windows,
+electron-updater) from the latest release. **Always publish all four files together**, or the other computer's app
+finds no updates. Raise the Mac version **and build number** in `project.yml` and `version` in
+`windows/package.json`. The key that signs Mac updates is kept
+outside this repository, in `~/.config/tertiary/updates/` on the release Mac (one key for the Mac apps, one for LahLah Video and LahLah Drama). Never commit or print them. Without the key, installed apps refuse every later update, so keep a backup.
+
+### Pages on Windows
 
 A wiki page can run scripts for its diagrams, so on Windows each page is shown in a sandboxed frame with
 no network access and no way to reach files outside the library.
