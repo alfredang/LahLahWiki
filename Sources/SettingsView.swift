@@ -170,6 +170,10 @@ struct SettingsView: View {
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
                 .tint(Theme.accent)
+
+                #if os(macOS)
+                UpdateSettings()
+                #endif
             }
             .padding(22)
             .frame(maxWidth: 640)
@@ -183,6 +187,54 @@ struct SettingsView: View {
         #endif
     }
 }
+
+#if os(macOS)
+/// Settings ▸ Updates: the version, the switch and the button.
+private struct UpdateSettings: View {
+    @ObservedObject private var updates = AppUpdates.shared
+
+    var body: some View {
+        Text("UPDATES").font(.caption.weight(.semibold)).foregroundStyle(Theme.mutedInk)
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(isOn: $updates.automatic) {
+                Label("Update LahLah Wiki Automatically", systemImage: "arrow.down.circle")
+            }
+            .padding(.vertical, 12)
+            Divider()
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppUpdates.versionLabel)
+                    Text(updates.status).font(.caption).foregroundStyle(Theme.mutedInk)
+                }
+                Spacer()
+                if updates.ready != nil {
+                    Button("Restart to Update") { updates.restart() }
+                } else {
+                    Button("Check for Updates") { updates.check() }.disabled(!updates.canCheck)
+                }
+            }
+            .padding(.vertical, 12)
+        }
+        .padding(.horizontal, 16)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
+        .tint(Theme.accent)
+    }
+}
+
+/// Under the sidebar, once a new version is downloaded.
+struct RestartToUpdate: View {
+    @ObservedObject private var updates = AppUpdates.shared
+
+    var body: some View {
+        if let ready = updates.ready {
+            Button("Restart to update to \(ready)") { updates.restart() }
+                .buttonStyle(.link)
+                .font(.caption)
+        }
+    }
+}
+#endif
 
 /// A clickable preview tile for one appearance option.
 private struct ThemeSwatch: View {

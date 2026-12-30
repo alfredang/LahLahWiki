@@ -18,6 +18,8 @@ fs.copyFileSync(at("src", "index.html"), at("dist", "index.html"));
 fs.copyFileSync(at("resources", "icon-256.png"), at("dist", "icon.png"));
 
 const node = { ...common, platform: "node", target: "node22", external: ["electron", "node-pty"] };
-await build({ ...node, entryPoints: [at("electron", "main.ts")], outfile: at("app-dist", "main.mjs"), format: "esm" });
+// electron-updater still calls require(); an ESM file gets one made for it.
+const banner = { js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);' };
+await build({ ...node, banner, entryPoints: [at("electron", "main.ts")], outfile: at("app-dist", "main.mjs"), format: "esm" });
 await build({ ...node, entryPoints: [at("electron", "preload.ts")], outfile: at("app-dist", "preload.cjs"), format: "cjs" });
 fs.copyFileSync(at("resources", "icon.ico"), at("app-dist", "icon.ico"));

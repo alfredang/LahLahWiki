@@ -6,6 +6,10 @@ struct MarkdownVaultApp: App {
     @AppStorage(AppAppearance.storageKey) private var appearanceRaw = AppAppearance.defaultValue.rawValue
     private var appearance: AppAppearance { AppAppearance(rawValue: appearanceRaw) ?? .defaultValue }
 
+    #if os(macOS)
+    init() { AppUpdates.shared.start() }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -21,6 +25,7 @@ struct MarkdownVaultApp: App {
         #if os(macOS)
         .defaultSize(width: 1440, height: 880)
         .commands {
+            CommandGroup(after: .appInfo) { UpdateCommands() }
             CommandGroup(replacing: .newItem) {
                 Button("New Page…") { post(.newPage) }
                     .keyboardShortcut("n", modifiers: [.command])

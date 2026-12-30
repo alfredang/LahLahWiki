@@ -1,7 +1,7 @@
 {
   "name": "lahlah-wiki",
   "productName": "LahLah Wiki",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "type": "module",
   "description": "LahLah Wiki for Windows: a wiki of linked HTML pages in a folder you own, with Claude Code beside it to research, write and maintain them.",
@@ -27,6 +27,7 @@
     "@xterm/xterm": "6.0.0",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "marked": "16.4.1",
     "playwright-core": "1.66.1",
@@ -44,7 +45,7 @@
     "asar": true,
     "asarUnpack": ["node_modules/node-pty/**"],
     "npmRebuild": false,
-    "publish": null,
+    "publish": [{ "provider": "github", "owner": "alfredang", "repo": "lahlahwikiapp", "releaseType": "release" }],
     "win": {
       "icon": "resources/icon.ico",
       "target": [{ "target": "nsis", "arch": ["x64"] }],

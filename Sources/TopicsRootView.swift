@@ -361,6 +361,9 @@ struct TopicsRootView: View {
                 .buttonStyle(.borderless)
                 .help("Open another library folder (⌘O)")
             }
+            #if os(macOS)
+            RestartToUpdate()
+            #endif
             Text("LahLah Wiki \(Bundle.main.appVersion)")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.tertiary)

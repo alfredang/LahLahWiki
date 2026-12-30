@@ -1,4 +1,5 @@
 // The window: topics on the left, the page in the middle, the AI assistant on the right.
+import { DOWNLOAD_PAGE, updateText, type UpdateInfo } from "../shared/appUpdate";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
@@ -269,6 +270,25 @@ $("search").addEventListener("input", renderTree);
 // MARK: about and feedback
 
 const external = (text: string, url: string) => h("button", { type: "button", class: "link", onclick: () => wiki.openExternal(url) }, text);
+let update: UpdateInfo;
+/** The restart button under the sidebar, and the Updates part of About while it is open. */
+function drawUpdate() {
+  $("restart").hidden = update.status !== "ready";
+  $("restart").textContent = `Restart to update to ${update.version}`;
+  const box = document.getElementById("updates");
+  if (!box) return;
+  const { status } = update, button = (text: string, work: () => Promise<unknown>, off = false) => h("button", { type: "button", disabled: off, onclick: () => void work() }, text);
+  box.replaceChildren(
+    h("label", {}, h("input", { type: "checkbox", checked: update.auto, onchange: async (e: Event) => { update = await wiki.setAutoUpdate((e.target as HTMLInputElement).checked); drawUpdate(); } }), "Update LahLah Wiki automatically"),
+    h("p", { role: "status" }, updateText(update) || "LahLah Wiki checks for a newer version when it starts and every 4 hours."),
+    ...(status === "ready" ? [button("Restart to update", wiki.updateInstall)]
+      : status === "available" ? [button("Download and install", wiki.updateDownload)]
+      : status === "unsupported" ? []
+      : [button("Check for updates", wiki.updateCheck, status === "checking" || status === "downloading")]),
+    ...(status === "error" ? [external("Open the download page", DOWNLOAD_PAGE)] : []));
+}
+$("restart").onclick = async () => { if (await leaveEditor()) await wiki.updateInstall(); };
+wiki.onUpdate((info) => { update = info; drawUpdate(); });
 $("aboutButton").onclick = () => {
   const choice = h("select", { "aria-label": "Appearance", onchange: (e: Event) => { appearance = (e.target as HTMLSelectElement).value as Appearance; void wiki.setAppearance(appearance); } },
     ...(["light", "dark", "system"] as const).map((a) => h("option", { value: a, selected: a === appearance }, a[0].toUpperCase() + a.slice(1))));
@@ -276,9 +296,11 @@ $("aboutButton").onclick = () => {
     h("img", { src: "icon.png", alt: "", width: 72, height: 72 }),
     h("p", {}, `Version ${version}. A wiki of linked HTML pages in a folder you own, with Claude Code beside it to research, write and maintain them.`),
     h("label", {}, "Appearance ", choice),
+    h("div", { id: "updates" }),
     h("p", {}, "Developed by Tertiary Infotech Academy Pte Ltd"),
     h("p", { class: "row-links" }, external("Website", "https://www.tertiaryinfotech.com"), external("Privacy Policy", "https://www.tertiaryinfotech.com/privacy"), external("Terms of Use", "https://www.tertiaryinfotech.com/terms"), external("Source and other versions", "https://github.com/alfredang/lahlahwikiapp")),
   ], null);
+  drawUpdate();
 };
 $("feedbackButton").onclick = async () => {
   const title = h("input", { placeholder: "Title", "aria-label": "Title" }), message = h("textarea", { placeholder: "Your message", "aria-label": "Message", rows: 6 });
@@ -401,7 +423,9 @@ void (async () => {
     document.body.style.setProperty("--agents", localStorage.getItem("agentsWidth") || "440px");
   } catch { /* defaults */ }
   $("libraryButton").textContent = lib.root;
-  $("version").textContent = version;
+  $("version").textContent = `Version ${version}`;
+  update = await wiki.updateState();
+  drawUpdate();
   render();
   document.body.dataset.ready = "true";
 })();

@@ -1,3 +1,4 @@
+import type { UpdateInfo } from "./appUpdate";
 import type { Library } from "./wiki";
 
 export type AgentKind = "claude" | "codex";
@@ -18,9 +19,16 @@ export interface Bridge {
   openExternal(url: string): Promise<void>;
   setAppearance(value: Appearance): Promise<void>;
   viewing(path: string | null): Promise<void>;
+  updateState(): Promise<UpdateInfo>;
+  updateCheck(): Promise<UpdateInfo>;
+  updateDownload(): Promise<UpdateInfo>;
+  /** Quits, installs the version that is ready and starts again. */
+  updateInstall(): Promise<void>;
+  setAutoUpdate(on: boolean): Promise<UpdateInfo>;
   startAgent(kind: AgentKind, cols: number, rows: number): Promise<string | null>;
   agentInput(kind: AgentKind, data: string): void;
   agentResize(kind: AgentKind, cols: number, rows: number): void;
+  onUpdate(fn: (info: UpdateInfo) => void): void;
   onLibrary(fn: (library: Library) => void): void;
   onAgentData(fn: (kind: AgentKind, data: string) => void): void;
   onAgentExit(fn: (kind: AgentKind) => void): void;

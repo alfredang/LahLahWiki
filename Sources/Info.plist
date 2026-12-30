@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIconName</key><string>AppIcon</string>
+  <!-- Mac only: the app's own updates (AppUpdates.swift). -->
+  <key>SUFeedURL</key><string>https://github.com/alfredang/lahlahwikiapp/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>70EfyJABl56pMi1eUPjlqOU/7Wcm8clFJjOpQlQ4YRk=</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAutomaticallyUpdate</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>14400</integer>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
   <!-- Shows the app's iCloud library as a "LahLah Wiki" folder in iCloud Drive (Files / Finder). -->
   <key>NSUbiquitousContainers</key>
   <dict>

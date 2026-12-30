@@ -1,12 +1,11 @@
 name: Windows app
 
 # Builds the Windows installer, installs it and drives the installed app on a real Windows machine.
-# Publishing a release tag (v1.6) also attaches the installer that passed to that GitHub Release.
+# The artifact LahLah-Wiki-windows holds the installer that passed and its latest.yml: attach both to the release.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [main, "release-test/**"]
     paths: ["windows/**", "Resources/**", "Sources/WikiLinks.swift", "Sources/HTMLPageView.swift", "scripts/export_web.py", ".github/workflows/windows.yml"]
 
 permissions:
@@ -42,6 +41,13 @@ jobs:
         env:
           SHOTS: ${{ github.workspace }}/shots
         run: node tests/e2e.mjs "$env:APP_EXE"
+      - name: Let the installed app update itself to a newer build
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          npx electron-builder --win --publish never "-c.extraMetadata.version=99.0.0" "-c.directories.output=release-next"
+          if ($LASTEXITCODE) { exit 1 }
+          node tests/update.mjs "$env:APP_EXE" release-next
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -50,19 +56,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: LahLah-Wiki-windows
-          path: windows/release/LahLah-Wiki-windows.exe
+          # latest.yml is what installed apps read to update themselves: both files go on the same release.
+          path: |
+            windows/release/LahLah-Wiki-windows.exe
+            windows/release/latest.yml
           if-no-files-found: error
-
-  release:
-    if: github.ref_type == 'tag'
-    needs: installer
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: LahLah-Wiki-windows
-      - run: gh release upload "$GITHUB_REF_NAME" LahLah-Wiki-windows.exe --clobber --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}

@@ -10,6 +10,9 @@ settings:
   base:
     MARKETING_VERSION: "1.8"
     CURRENT_PROJECT_VERSION: "11"
+    # The Mac app's own version and build; the iPhone and iPad app uses the ones above.
+    "MARKETING_VERSION[sdk=macosx*]": "1.9.0"
+    "CURRENT_PROJECT_VERSION[sdk=macosx*]": "12"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: "GU9WTSTX9M"
     CODE_SIGN_STYLE: Automatic
@@ -27,6 +30,10 @@ packages:
   WhisperKit:
     url: https://github.com/argmaxinc/argmax-oss-swift
     from: 1.1.1
+  # Keeps the Mac app up to date from the latest release (AppUpdates.swift).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.2
 
 targets:
   MarkdownVault:
@@ -47,6 +54,8 @@ targets:
       - package: SwiftTerm
       - package: WhisperKit
         product: WhisperKit
+        platformFilters: [macOS]
+      - package: Sparkle
         platformFilters: [macOS]
     settings:
       base:

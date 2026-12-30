@@ -46,6 +46,12 @@ xcodebuild -project MarkdownVault.xcodeproj -scheme MarkdownVault -configuration
 ENT=build/devid.entitlements
 cp dist/signing/mac.entitlements "$ENT"
 cp dist/signing/LahLahWiki_DeveloperID.provisionprofile "$APP/Contents/embedded.provisionprofile"
+# Sparkle's own programs first, from the inside out: notarization refuses anything not signed by us.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+for part in XPCServices/Downloader.xpc XPCServices/Installer.xpc Autoupdate Updater.app; do
+  codesign --force --options runtime --timestamp --preserve-metadata=entitlements --sign "$ID" "$SPARKLE/Versions/B/$part"
+done
+codesign --force --options runtime --timestamp --sign "$ID" "$SPARKLE"
 codesign --force --options runtime --timestamp --entitlements "$ENT" --sign "$ID" "$APP"
 codesign --verify --deep --strict "$APP"
 
@@ -60,3 +66,7 @@ xcrun notarytool submit "$DMG" --key "$HOME/.appstoreconnect/private_keys/AuthKe
   --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
 xcrun stapler staple "$DMG"
 spctl -a -vv -t open --context context:primary-signature "$DMG"
+
+# What installed apps read to update themselves. It belongs on the same release as the DMG, tagged v<version>, and
+# the DMG must not change after this: the signature is of this exact file.
+scripts/make_appcast.sh "LahLah Wiki" lahlahwikiapp "$APP" "$DMG"

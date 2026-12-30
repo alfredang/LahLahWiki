@@ -13,6 +13,7 @@ import type { AgentKind, Appearance } from "../shared/bridge";
 import { isListed, isMarkdown, isPage, type Library } from "../shared/wiki";
 import { agentInput, agentResize, startAgent, stopAgents } from "./agents";
 import { LibraryStore } from "./library";
+import { createUpdates } from "./updates";
 
 const NAME = "LahLah Wiki";
 const ORIGIN = "app://lahlah/";
@@ -38,13 +39,18 @@ let timer: NodeJS.Timeout | undefined;
 
 // MARK: settings
 
-interface Settings { library?: string; appearance?: Appearance; bounds?: Electron.Rectangle }
+interface Settings { library?: string; appearance?: Appearance; autoUpdate?: boolean; bounds?: Electron.Rectangle }
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 function settings(): Settings { try { return JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch { return {}; } }
 function save(change: Settings) {
   fs.mkdirSync(app.getPath("userData"), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify({ ...settings(), ...change }, null, 2));
 }
+
+const { updates, info: updateInfo } = createUpdates({
+  auto: () => settings().autoUpdate !== false,
+  changed: (info) => { if (win && !win.isDestroyed()) win.webContents.send("update", info); },
+});
 
 // MARK: the library
 
@@ -194,6 +200,12 @@ handle("startAgent", (kind: AgentKind, cols: number, rows: number) => startAgent
 ipcMain.on("agentInput", (e, kind: AgentKind, data: string) => { if (e.senderFrame === win?.webContents.mainFrame) agentInput(kind, data); });
 ipcMain.on("agentResize", (e, kind: AgentKind, cols: number, rows: number) => { if (e.senderFrame === win?.webContents.mainFrame) agentResize(kind, cols, rows); });
 
+handle("updateState", () => updateInfo());
+handle("updateCheck", () => updates.check().then(updateInfo));
+handle("updateDownload", () => updates.download().then(updateInfo));
+handle("updateInstall", () => updates.install());
+handle("setAutoUpdate", (on: boolean) => { save({ autoUpdate: on === true }); updates.autoChanged(); return updateInfo(); });
+
 app.on("second-instance", () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
 app.on("window-all-closed", () => { stopAgents(); app.quit(); });
 app.on("before-quit", stopAgents);
@@ -217,4 +229,5 @@ void app.whenReady().then(() => {
     return;
   }
   createWindow();
+  updates.start();
 });
