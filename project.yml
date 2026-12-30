@@ -55,8 +55,9 @@ targets:
       - package: WhisperKit
         product: WhisperKit
         platformFilters: [macOS]
+      # Mac only: there is no Sparkle for iPhone, and linking it stops the iPhone build.
       - package: Sparkle
-        platformFilters: [macOS]
+        destinationFilters: [macOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tertiaryinfotech.markdownapp

@@ -228,9 +228,11 @@ struct RestartToUpdate: View {
 
     var body: some View {
         if let ready = updates.ready {
-            Button("Restart to update to \(ready)") { updates.restart() }
-                .buttonStyle(.link)
-                .font(.caption)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("New version \(ready) is available.")
+                Button("Restart to update") { updates.restart() }.buttonStyle(.link)
+            }
+            .font(.caption)
         }
     }
 }

@@ -273,8 +273,8 @@ const external = (text: string, url: string) => h("button", { type: "button", cl
 let update: UpdateInfo;
 /** The restart button under the sidebar, and the Updates part of About while it is open. */
 function drawUpdate() {
-  $("restart").hidden = update.status !== "ready";
-  $("restart").textContent = `Restart to update to ${update.version}`;
+  $("restartPart").hidden = update.status !== "ready";
+  $("newVersion").textContent = `New version ${update.version} is available.`;
   const box = document.getElementById("updates");
   if (!box) return;
   const { status } = update, button = (text: string, work: () => Promise<unknown>, off = false) => h("button", { type: "button", disabled: off, onclick: () => void work() }, text);
