@@ -26,6 +26,8 @@ Until version 1.5 this app was called Wiki LLM.
 | **iPhone and iPad** | [**App Store**](https://apps.apple.com/app/id6782659815) | iOS and iPadOS 17 or later. |
 | **Android** | [**lahlahwikiapp_android**](https://github.com/alfredang/lahlahwikiapp_android) | Android 8 or later. Not on Google Play yet. |
 
+[![Latest version](https://img.shields.io/github/v/release/alfredang/LahLahWiki?label=latest%20version&color=e8743b)](https://github.com/alfredang/LahLahWiki/releases/latest)
+
 **Updates:** From version 1.9.0, the Mac and Windows apps update themselves. A new version is put in place when you quit, or
 straight away with **Restart to update**. Your version is shown in the window. Older versions do not have this, so
 install the newest one once by hand.
